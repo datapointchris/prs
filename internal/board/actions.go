@@ -357,6 +357,9 @@ func (b *Board) openDiff(m *gotermboard.Model, pr pullrequests.PullRequest,
 					}
 				}
 				m.Say(said)
+				if b.diffOnStart.quits && ended.NoDiff == "" && err == nil {
+					return tea.Quit
+				}
 				return nil
 			})
 			if err != nil {

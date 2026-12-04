@@ -384,6 +384,9 @@ prs tui --pr https://bitbucket.example.com/projects/FIN/repos/ledger/pull-reques
 - **`owner/name#number` is the registry's repo of that name**, on whichever provider hosts
   it, and GitHub where the registry names none. A URL says its provider itself. bbkt reads
   a Bitbucket one by its project and name, so its repo need not be checked out.
+- **`--diff` opens straight into its whole diff in nvim, as `d` does, and exits once nvim
+  does.** Another program can then show one pull request's diff and get its screen back on
+  `:qa`. Where the diff cannot open, the board stays and its footer says why.
 - **A pull request prs cannot read is refused before the board draws**, with one line on
   stderr and exit 1. So is a URL on a host other than the one prs read the pull request
   from, because a repo of the same name there holds a different pull request.

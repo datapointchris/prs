@@ -140,8 +140,8 @@ func onTerminal() bool {
 
 func tuiCommand() *cobra.Command {
 	var (
-		view, openOn, since string
-		once, asJSON        bool
+		view, openOn, since  string
+		once, asJSON, diffed bool
 	)
 	cmd := &cobra.Command{
 		Use:   "tui",
@@ -220,6 +220,9 @@ where the list puts it, and a merged or closed one sits above the list. One no l
 holds is read again on the same timer. A pull request prs cannot read is refused before
 the board draws.
 
+--diff with --pr opens straight into that pull request's whole diff in nvim, as d does, and
+prs exits once nvim does. A diff that cannot open leaves the board showing why.
+
 ` + fmt.Sprintf(`tab moves to the Summary tab, and --view summary opens on it. It counts the pull requests
 opened, merged and closed over a window, %[1]s at first, which w and W step through
 %[2]s. It charts the merges per day, the open pull requests and the times to merge.
@@ -250,6 +253,7 @@ list or that recap could not be read, or the list printed a line that is not a w
 		Example: `  prs tui
   prs tui --pr 'acme/widget#12'
   prs tui --pr https://github.com/acme/widget/pull/12
+  prs tui --pr 'acme/widget#12' --diff
   prs tui --since 1w
   COLUMNS=160 LINES=50 prs tui --once > frame.txt
   prs tui --json | jq '.pull_requests[] | {slug, number, checks}'`,
@@ -280,6 +284,9 @@ list or that recap could not be read, or the list printed a line that is not a w
 					return goclikit.UsageError(fmt.Errorf("--pr: %w", err))
 				}
 				ref = &parsed
+			}
+			if diffed && ref == nil {
+				return goclikit.UsageError(errors.New("--diff opens the diff of the pull request --pr names, so give --pr"))
 			}
 			window, err := pullrequests.ParseSince(since, time.Local)
 			if err != nil {
@@ -314,7 +321,11 @@ list or that recap could not be read, or the list printed a line that is not a w
 				if err != nil {
 					return err
 				}
-				_, err = tea.NewProgram(reportsFocus{model}).Run()
+				var started tea.Model = model
+				if diffed {
+					started = diffOnStart{model}
+				}
+				_, err = tea.NewProgram(reportsFocus{started}).Run()
 				return err
 			}
 			opened := chosen.open(ctx, b, cfg)
@@ -341,6 +352,7 @@ list or that recap could not be read, or the list printed a line that is not a w
 	cmd.Flags().StringVar(&openOn, "pr", "", "Open on this pull request, as owner/name#number or its URL")
 	cmd.Flags().StringVar(&since, "since", "2d",
 		"Hold in recently closed what closed at or after then: a span back from each read (30m, 12h, 2d, 1w), a day (2026-10-01) or an RFC 3339 instant")
+	cmd.Flags().BoolVar(&diffed, "diff", false, "With --pr, open straight into its whole diff in nvim, and exit once nvim does")
 	cmd.Flags().BoolVar(&once, "once", false, "Print one frame of the tab at COLUMNS by LINES, then exit")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the tab's snapshot as JSON to stdout")
 	return cmd
@@ -424,6 +436,18 @@ func loadBoard() (*board.Board, config.Config, error) {
 // reportsFocus is the board's program with the terminal's focus reported, so the board reads
 // the providers again when its window or pane is returned to, such as from a tmux window a
 // key opened. tmux passes focus on only with its focus-events option on.
+// diffOnStart is the program --diff runs: the board's, sent board.DiffOnStart once it starts.
+type diffOnStart struct{ tea.Model }
+
+func (d diffOnStart) Init() tea.Cmd {
+	return tea.Batch(d.Model.Init(), func() tea.Msg { return board.DiffOnStart{} })
+}
+
+func (d diffOnStart) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	model, cmd := d.Model.Update(msg)
+	return diffOnStart{model}, cmd
+}
+
 type reportsFocus struct{ tea.Model }
 
 func (r reportsFocus) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

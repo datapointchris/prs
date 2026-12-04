@@ -86,11 +86,23 @@ func (b *Board) Receive(m *gotermboard.Model, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		return msg.work.done(m)
+	case DiffOnStart:
+		named, ok := b.named()
+		if !ok || b.diffOnStart.asked {
+			return nil
+		}
+		b.diffOnStart.asked, b.diffOnStart.quits = true, true
+		return b.diff(m, named.PullRequest)
 	case gotermboard.HandedBack, tea.FocusMsg:
 		b.readAgain()
 	}
 	return nil
 }
+
+// DiffOnStart asks the board to open the whole diff of the pull request it opened on, as d
+// does, and to quit once nvim exits. prs tui --diff sends it once the program starts. Every tab
+// is handed it, so the board takes only the first.
+type DiffOnStart struct{}
 
 // closeHere moves a pull request a key merged or closed into recently closed at once, in the
 // state the key left it in, until a listing read after the key holds it. A cursor on its row

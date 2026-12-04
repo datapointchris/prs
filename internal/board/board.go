@@ -86,6 +86,9 @@ type Board struct {
 	diffs *pullrequests.Diffs
 	// openedOn is the pull request OpenOn read, and nil where the board opened on none.
 	openedOn *openedOn
+	// diffOnStart says whether DiffOnStart has opened its diff, and whether prs quits once nvim
+	// exits.
+	diffOnStart struct{ asked, quits bool }
 	// every is how often each read runs again while the board is open.
 	every time.Duration
 	// listings keeps each provider's listing on disk once KeepListings is called, and holds
