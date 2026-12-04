@@ -499,6 +499,7 @@ esac
 case "$*" in
 *--diff-filter=U*) cat %[2]q 2>/dev/null; exit 0 ;;
 'rev-parse --verify --quiet MERGE_HEAD') [ -f MERGE_HEAD ]; exit ;;
+'merge-base --is-ancestor refs/remotes/origin/pr/'*' origin/'*) exit 1 ;;
 esac
 `, filepath.Join(dir, "worktree-list"), s.unmerged) +
 			"case \"$*\" in 'rev-parse --verify --quiet " + rebasedAway + "^{commit}') exit 1 ;; esac\n" +

@@ -203,6 +203,10 @@ it runs past.
 Diffview plugin) against the base it targets. `:qa` comes back to the list with the same
 row under the cursor, and reads again as any return to the list does. It never checks the
 branch out.
+Once a merge commit puts the head into the base, a diff from the base would be empty. For a
+merged pull request, `d` diffs from the base as it stood just before that merge. After a
+squash, the base never holds the head, so `d` diffs as it does an open pull request. After a
+fast-forward, no commit says where the branch began, so `d` opens nothing and says why.
 nvim listens on `$TMPDIR/prs-diff-<repo>-<number>.sock`, so another program can ask it
 what is under the cursor. Inside tmux, prs's window is named `diff <repo> #<number>` while
 nvim has it. A pull request whose diff is already open in another nvim opens no second one,

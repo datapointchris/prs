@@ -182,10 +182,35 @@ func (b *Board) onCursor(act func(pullrequests.PullRequest) (string, error)) fun
 }
 
 // diff opens the pull request's whole diff: three-dot from where its branch left origin/<base>.
+// Once origin/<base> holds a merge of the head, it runs from the base just before that merge.
 func (b *Board) diff(m *gotermboard.Model, pr pullrequests.PullRequest) tea.Cmd {
-	return b.openDiff(m, pr, func(_ context.Context, target pullrequests.LocalDiff, _ string) (diffOpened, error) {
+	return b.openDiff(m, pr, func(ctx context.Context, target pullrequests.LocalDiff, _ string) (diffOpened, error) {
+		before, err := pullrequests.BaseBeforeMerge(ctx, target)
+		switch {
+		case err != nil:
+			return diffOpened{}, err
+		case before != "":
+			return mergedDiff(pr, target, before), nil
+		}
+		held, err := pullrequests.BaseHolds(ctx, target)
+		switch {
+		case err != nil:
+			return diffOpened{}, err
+		case held:
+			return diffOpened{nothing: fmt.Sprintf("origin/%s holds %s #%d's head with no merge commit, as after a fast-forward, so git here cannot tell where its branch began", target.Base, pr.Repo, pr.Number)}, nil
+		}
 		return wholeDiff(pr, target, ""), nil
 	})
+}
+
+// mergedDiff is a merged pull request's whole diff, three-dot from origin/<base> as it stood
+// just before the merge, because origin/<base> now holds the head.
+func mergedDiff(pr pullrequests.PullRequest, target pullrequests.LocalDiff, before string) diffOpened {
+	return diffOpened{
+		revisions: before + "..." + target.Ref(), base: before, kind: gotermboard.NvimDiffWhole,
+		closed: fmt.Sprintf("closed the diff of %s #%d", pr.Repo, pr.Number),
+		why:    fmt.Sprintf("It ran from origin/%s just before the merge, at %s, because the merge put the head into origin/%s", target.Base, short(before), target.Base),
+	}
 }
 
 // diffSinceReview opens what was pushed after the commit the pull request's newest review read,

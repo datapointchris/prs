@@ -128,6 +128,44 @@ func BaseMergedSince(ctx context.Context, t LocalDiff, commit string) (bool, err
 	return met[0] != met[1], nil
 }
 
+// BaseBeforeMerge is origin/<base> as it stood just before the merge that took the head in, and
+// empty where origin/<base> holds no merge of the head. Once a pull request merges, origin/<base>
+// holds its head, so a diff three-dot from origin/<base> is empty. Three-dot from this commit
+// diffs what the branch brought, as the provider shows a merged pull request. The merge is the
+// oldest commit on origin/<base>'s first-parent line that descends from the head.
+func BaseBeforeMerge(ctx context.Context, t LocalDiff) (string, error) {
+	out, said, err := run(ctx, t.Checkout, "git", "rev-list", "--ancestry-path", "--first-parent", "--reverse", t.Ref()+"..origin/"+t.Base)
+	if err != nil {
+		return "", fmt.Errorf("git could not find where origin/%s took in #%d: %s", t.Base, t.Number, orError(said, err))
+	}
+	merge, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	if merge == "" {
+		return "", nil
+	}
+	parents, said, err := run(ctx, t.Checkout, "git", "rev-list", "--parents", "-n", "1", merge)
+	if err != nil {
+		return "", fmt.Errorf("git could not read %s's parents: %s", merge, orError(said, err))
+	}
+	fields := strings.Fields(string(parents))
+	if len(fields) < 3 {
+		return "", nil
+	}
+	return fields[1], nil
+}
+
+// BaseHolds says origin/<base> has the head in its history, as after a fast-forward merge, and
+// fails where git could not answer. A squash merge leaves the head out of origin/<base>.
+func BaseHolds(ctx context.Context, t LocalDiff) (bool, error) {
+	_, said, err := run(ctx, t.Checkout, "git", "merge-base", "--is-ancestor", t.Ref(), "origin/"+t.Base)
+	switch {
+	case err == nil:
+		return true, nil
+	case exitedWith(err, 1):
+		return false, nil
+	}
+	return false, fmt.Errorf("git could not say whether origin/%s holds #%d's head: %s", t.Base, t.Number, orError(said, err))
+}
+
 // exitedWith says err is a client that ran and exited with status.
 func exitedWith(err error, status int) bool {
 	var exit *exec.ExitError
