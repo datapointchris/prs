@@ -133,10 +133,13 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   the blocker the fix menu offers fixes for. `mergeStateOf` reads a draft as DRAFT and a
   conflict as DIRTY whatever else GitHub reports, for the row's word and `blockerOf` alike.
 - **A conflict is resolved by merging the base into the head in a worktree detached at
-  it**, at `<worktree_root>/<checkout's directory>/pr-<n>-catch-up`, never on its branch,
+  it**, at `<worktree_root>/<provider>/<owner>/<name>/pr-<n>-catch-up`, never on its branch,
   because the branch is often checked out in another worktree and a local branch can hold
-  commits nobody pushed. `-catch-up` keeps it apart from a `pr-<n>` worktree another tool
-  keeps, and `Start` leaves alone a worktree it finds on a branch. `Start` fetches the head
+  commits nobody pushed. The path, like the failing log's file name, is keyed on the
+  provider and owner/name, because two repos can share a bare name. `-catch-up` keeps it
+  apart from a `pr-<n>` worktree another tool keeps. `Start` leaves alone a worktree it
+  finds on a branch, and `State`, `Abort` and the menu act only on a path git lists as a
+  worktree of the checkout. `Start` fetches the head
   branch into `origin/<branch>` and merges `origin/<base>` in there with `--no-ff`, never
   rebasing, so every commit the branch held keeps its sha. The merge's subject is `chore:
   merge <base> into <head>`, because a strict conventional-commits hook refuses git's own

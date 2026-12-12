@@ -95,7 +95,7 @@ one's first, and a machine missing one draws no recaps tab, as a config naming n
 
 f, or m on a pull request GitHub will not merge, opens a menu of fixes for what blocks it.
 Resolving a conflict merges the pull request's base into its head in a worktree of the
-checkout, detached at the head, under worktree_root, a directory for each checkout under
+checkout, detached at the head, under worktree_root, in <provider>/<owner>/<name> under
 it, and $XDG_DATA_HOME/prs/worktrees where the file does not say.
 
 Each merge fix adds a choice to that menu for the kinds of blocker it names in blockers:

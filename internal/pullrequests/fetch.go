@@ -46,8 +46,11 @@ func CheckoutOf(pr PullRequest) (string, error) {
 // which is what the provider shows. d opens it, and the Diff section reads it where the
 // host's client has no diff.
 type LocalDiff struct {
-	Number   int
+	Number int
+	// Repo is the bare name, a label. Provider and Slug identify the repository.
 	Repo     string
+	Provider string
+	Slug     string
 	Checkout string
 	// Head is the pull request's head on origin, as its provider names it.
 	Head string
@@ -67,7 +70,7 @@ func LocalDiffOf(ctx context.Context, pr PullRequest) (LocalDiff, error) {
 	if err != nil {
 		return LocalDiff{}, err
 	}
-	target := LocalDiff{Number: pr.Number, Repo: pr.Repo, Checkout: checkout, Head: provider.Head(pr), Base: pr.Base}
+	target := LocalDiff{Number: pr.Number, Repo: pr.Repo, Provider: pr.Provider, Slug: pr.Slug, Checkout: checkout, Head: provider.Head(pr), Base: pr.Base}
 	if target.Base == "" {
 		target.Base = defaultBranch(ctx, checkout)
 	}

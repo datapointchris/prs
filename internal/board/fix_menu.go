@@ -147,7 +147,7 @@ func (b *Board) readThenFix(m *gotermboard.Model, pr pullrequests.PullRequest, f
 			target, err := pullrequests.LocalDiffOf(ctx, menu.pr)
 			if err == nil {
 				w := pullrequests.CatchUpWorktreeAt(b.worktreeRoot, target, menu.pr.Branch)
-				menu.worktree, menu.left, menu.catchUp = &w, w.Exists(), w.State(ctx)
+				menu.worktree, menu.left, menu.catchUp = &w, w.Left(ctx), w.State(ctx)
 			}
 			if blockerOf(menu.pr) == conflictsBlocker {
 				menu.conflicts = conflictsOf(ctx, target, err)
@@ -573,7 +573,9 @@ func (b *Board) readFailingLog(pr pullrequests.PullRequest, provider pullrequest
 }
 
 // writeFailingLog is what each run's failed jobs logged, run by run, written to
-// prs-failing-log-<repo>-<n>.txt in the temporary directory, and that file's path.
+// prs-failing-log-<provider>-<owner>.<name>-<n>.txt in the temporary directory, and that
+// file's path. Two repositories can share a name, so the owner and provider name the file
+// too. Neither host allows a dot in an owner, so the dot after it marks where the name starts.
 func writeFailingLog(ctx context.Context, pr pullrequests.PullRequest, provider pullrequests.Provider, runs []string) (string, string, error) {
 	var log strings.Builder
 	for _, run := range runs {
@@ -584,7 +586,8 @@ func writeFailingLog(ctx context.Context, pr pullrequests.PullRequest, provider 
 		}
 		log.Write(out)
 	}
-	path := filepath.Join(os.TempDir(), fmt.Sprintf("prs-failing-log-%s-%d.txt", pr.Repo, pr.Number))
+	owner, name, _ := strings.Cut(strings.ToLower(pr.Slug), "/")
+	path := filepath.Join(os.TempDir(), fmt.Sprintf("prs-failing-log-%s-%s.%s-%d.txt", pr.Provider, owner, name, pr.Number))
 	if err := os.WriteFile(path, []byte(log.String()), 0o600); err != nil {
 		return "", "", fmt.Errorf("could not keep the failing log of #%d: %w", pr.Number, err)
 	}

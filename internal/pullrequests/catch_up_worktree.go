@@ -47,13 +47,20 @@ type CatchUpWorktree struct {
 	Path   string
 	// Branch is the head branch on origin the merge starts from and is pushed to.
 	Branch string
+	// root is the directory the worktree's own directories sit under, which removing the
+	// worktree empties up to and leaves.
+	root string
 }
 
-// CatchUpWorktreeAt is where the fix menu catches the target's head up: pr-<number>-catch-up
-// in the directory under root named for the checkout's own directory. A tool keeping its own
-// worktree of the pull request beside it more likely names it pr-<number>.
+// CatchUpWorktreeAt is where the fix menu catches the target's head up:
+// <root>/<provider>/<owner>/<name>/pr-<number>-catch-up. Two repositories can share a name,
+// and one owner/name can be on both providers, so all three place it. GitHub and Bitbucket
+// match an owner and a name in any case, so the path takes them in lower case. A tool keeping
+// its own worktree of the pull request beside it more likely names it pr-<number>.
 func CatchUpWorktreeAt(root string, t LocalDiff, branch string) CatchUpWorktree {
-	return CatchUpWorktree{Target: t, Path: filepath.Join(root, filepath.Base(t.Checkout), "pr-"+strconv.Itoa(t.Number)+"-catch-up"), Branch: branch}
+	repo := filepath.FromSlash(strings.ToLower(t.Slug))
+	path := filepath.Join(root, t.Provider, repo, "pr-"+strconv.Itoa(t.Number)+"-catch-up")
+	return CatchUpWorktree{Target: t, Path: path, Branch: branch, root: filepath.Clean(root)}
 }
 
 // CatchUp is where the merge in a CatchUpWorktree stands.
@@ -80,10 +87,18 @@ func (w CatchUpWorktree) Exists() bool {
 	return err == nil
 }
 
-// State is where a merge in the worktree stands.
+// Left says git lists the worktree's path as a worktree of the checkout, so a catch-up left it
+// there. Anything else at the path is no catch-up of this pull request's, and prs leaves it
+// alone. Left is false where git cannot list the worktrees.
+func (w CatchUpWorktree) Left(ctx context.Context) bool {
+	registered, err := w.registered(ctx)
+	return err == nil && registered
+}
+
+// State is where a merge in the worktree stands. Only a worktree Left names has one.
 func (w CatchUpWorktree) State(ctx context.Context) CatchUp {
 	switch {
-	case !w.Exists():
+	case !w.Left(ctx):
 		return NoCatchUp
 	case w.merging(ctx):
 		return MergeStopped
@@ -250,7 +265,16 @@ func (w CatchUpWorktree) Push(ctx context.Context) (Pushed, error) {
 }
 
 // Abort abandons any merge under way and removes the worktree, and says whether a merge was.
+// It refuses a path git does not list as a worktree of the checkout, because git merge --abort
+// there would act on whatever repository holds it.
 func (w CatchUpWorktree) Abort(ctx context.Context) (bool, error) {
+	registered, err := w.registered(ctx)
+	switch {
+	case err != nil:
+		return false, err
+	case !registered:
+		return false, fmt.Errorf("%s is no worktree of %s, so prs leaves it as it is", w.Path, w.Target.Checkout)
+	}
 	merging := w.merging(ctx)
 	if merging {
 		if _, err := w.git(ctx, "merge", "--abort"); err != nil {
@@ -268,14 +292,18 @@ func (w CatchUpWorktree) Remove(ctx context.Context) error {
 	return w.removeHeld(ctx)
 }
 
-// removeHeld is Remove for a caller already holding the checkout's lock. The checkout's
-// directory under the root goes with its last worktree, so the root holds a directory for a
-// repo exactly where a worktree of it is.
+// removeHeld is Remove for a caller already holding the checkout's lock. Each directory under
+// the root that its last worktree leaves empty goes with it, so the root holds a directory for
+// a repo exactly where a worktree of it is.
 func (w CatchUpWorktree) removeHeld(ctx context.Context) error {
 	if _, err := Run(ctx, w.Target.Checkout, "git", "worktree", "remove", w.Path); err != nil {
 		return fmt.Errorf("git could not remove the worktree at %s: %w", w.Path, err)
 	}
-	_ = os.Remove(filepath.Dir(w.Path))
+	for dir := filepath.Dir(w.Path); w.root != "" && strings.HasPrefix(dir, w.root+string(filepath.Separator)); dir = filepath.Dir(dir) {
+		if os.Remove(dir) != nil {
+			break
+		}
+	}
 	return nil
 }
 

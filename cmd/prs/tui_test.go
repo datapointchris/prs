@@ -1122,10 +1122,10 @@ func TestARefusedMergeOpensTheFixMenuOnItsConflictsWhichMergeTheBaseInAWorktreeA
 		t.Error("the menu should name the conflicting files from git merge-tree, against the base")
 	}
 
-	worktree := filepath.Join(s.worktrees, "widget", "pr-13-catch-up")
+	worktree := filepath.Join(s.worktrees, "github", "acme", "widget", "pr-13-catch-up")
 	writeFile(t, s.unmerged, "cache/cache.go\n")
 	term.Press("n")
-	term.WaitFor("1 path still unmerged in ~/worktrees/widget/pr-13-catch-up:")
+	term.WaitFor("1 path still unmerged in ~/worktrees/github/acme/widget/pr-13-catch-up:")
 	if !s.ran(t, "git", "cwd="+s.checkout, "fetch", "--quiet", "origin", "+refs/heads/cache-metrics:refs/remotes/origin/cache-metrics") ||
 		!s.ran(t, "git", "cwd="+s.checkout, "worktree", "add", "--quiet", "--detach", worktree, "refs/remotes/origin/cache-metrics") ||
 		!s.ran(t, "git", "cwd="+worktree, "merge", "--no-ff", "-m", "chore: merge add-cache into cache-metrics", "origin/add-cache") ||
@@ -1143,9 +1143,9 @@ func TestARefusedMergeOpensTheFixMenuOnItsConflictsWhichMergeTheBaseInAWorktreeA
 
 	removeFile(t, s.unmerged)
 	term.Press("f")
-	term.WaitFor("A merge of origin/add-cache into it stopped on its conflicts in ~/worktrees/widget/pr-13-catch-up.")
+	term.WaitFor("A merge of origin/add-cache into it stopped on its conflicts in ~/worktrees/github/acme/widget/pr-13-catch-up.")
 	term.Press("n")
-	term.WaitFor("2 commits to push to cache-metrics from ~/worktrees/widget/pr-13-catch-up:")
+	term.WaitFor("2 commits to push to cache-metrics from ~/worktrees/github/acme/widget/pr-13-catch-up:")
 	term.WaitFor("9f8e7d6 chore: merge add-cache into cache-metrics")
 	if recorded, _ := os.ReadFile(s.recorded); strings.Count(string(recorded), "nvim\ncwd="+worktree+"\n") != 2 || !s.ran(t, "git", "cwd="+worktree, "merge", "--continue") {
 		t.Error("nvim exiting with nothing unmerged should commit the merge")
@@ -1164,14 +1164,14 @@ func TestARefusedMergeOpensTheFixMenuOnItsConflictsWhichMergeTheBaseInAWorktreeA
 	term.Press("f")
 	term.WaitFor("resolve in nvim: merge origin/add-cache into it")
 	term.Press("n")
-	term.WaitFor("1 path still unmerged in ~/worktrees/widget/pr-13-catch-up:")
+	term.WaitFor("1 path still unmerged in ~/worktrees/github/acme/widget/pr-13-catch-up:")
 	term.Press("esc")
 	s.github.readsAs(13, "CLEAN")
 	term.Press("f")
-	term.WaitFor("A merge of origin/add-cache into it stopped on its conflicts in ~/worktrees/widget/pr-13-catch-up.")
-	term.WaitFor("abort the merge stopped in ~/worktrees/widget/pr-13-catch-up")
+	term.WaitFor("A merge of origin/add-cache into it stopped on its conflicts in ~/worktrees/github/acme/widget/pr-13-catch-up.")
+	term.WaitFor("abort the merge stopped in ~/worktrees/github/acme/widget/pr-13-catch-up")
 	term.Press("a")
-	term.WaitFor("aborted the merge of origin/add-cache into acme/widget #13 and removed ~/worktrees/widget/pr-13-catch-up")
+	term.WaitFor("aborted the merge of origin/add-cache into acme/widget #13 and removed ~/worktrees/github/acme/widget/pr-13-catch-up")
 	if !s.ran(t, "git", "cwd="+worktree, "merge", "--abort") || fileExists(worktree) {
 		t.Error("a should abort the merge left stopped, then remove the worktree")
 	}
@@ -1228,7 +1228,7 @@ func TestTheFixMenuUpdatesABranchReadiesADraftAndReadsOrRerunsFailingChecks(t *t
 	term.WaitFor("Its checks fail: test.")
 	term.Press("c")
 	term.WaitForPattern(underRow("Count cache hits", "claude fixing"))
-	if !s.ran(t, "-c", s.checkout, "FIX_WORKTREE='' FIX_LOG="+filepath.Join(s.tmp, "prs-failing-log-widget-13.txt")+" claude '/make-mergeable 13 failing-checks'") {
+	if !s.ran(t, "-c", s.checkout, "FIX_WORKTREE='' FIX_LOG="+filepath.Join(s.tmp, "prs-failing-log-github-acme.widget-13.txt")+" claude '/make-mergeable 13 failing-checks'") {
 		t.Error("c should hand the configured fix the failing log's path")
 	}
 	term.Press("q")

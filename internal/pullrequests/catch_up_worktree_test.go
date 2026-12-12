@@ -136,7 +136,7 @@ func diverged(t *testing.T, featureFile, mainFile string) (pullrequests.LocalDif
 	git(t, checkout, "switch", "--quiet", "main")
 	commit(t, checkout, mainFile, "main\n", "Change it on main")
 	git(t, checkout, "push", "--quiet", "origin", "main")
-	target := pullrequests.LocalDiff{Number: 7, Repo: "acme/widget", Checkout: checkout, Head: "feature", Base: "main"}
+	target := pullrequests.LocalDiff{Number: 7, Repo: "widget", Provider: "github", Slug: "acme/widget", Checkout: checkout, Head: "feature", Base: "main"}
 	if _, err := pullrequests.Fetch(t.Context(), target); err != nil {
 		t.Fatal(err)
 	}

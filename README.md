@@ -272,8 +272,9 @@ Bitbucket, so a Bitbucket row has no menu, and `m` there asks to merge.
 - **Conflicts** name the files that conflict, which `git merge-tree` reads before anything
   is checked out. `n` resolves them in nvim by merging the base into the head, so every
   commit the branch holds keeps its sha. prs fetches the head branch into `origin/<branch>`
-  and adds a worktree of the checkout there, under `worktree_root`, as `<checkout's
-  directory>/pr-<number>-catch-up`, detached, so no branch checked out elsewhere moves. It
+  and adds a worktree of the checkout there, under `worktree_root`, as
+  `<provider>/<owner>/<name>/pr-<number>-catch-up`, detached, so no branch checked out
+  elsewhere moves. Two repos can share a name, so the owner and provider keep them apart. It
   runs `git merge --no-ff -m "chore: merge <base> into <head>" origin/<base>`, because a
   strict conventional-commits hook refuses git's own `Merge branch` subject, and hands the
   conflicts to nvim's `:DiffviewOpen`. Once nvim exits with nothing left unmerged, prs runs
