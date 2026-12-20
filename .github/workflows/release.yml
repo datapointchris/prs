@@ -19,6 +19,9 @@ jobs:
   # commit must be green first.
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      actions: write
+      contents: read
 
   release:
     needs: [validate]
