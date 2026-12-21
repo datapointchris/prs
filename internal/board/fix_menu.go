@@ -50,20 +50,30 @@ func blockerOf(pr pullrequests.PullRequest) blocker {
 }
 
 // The fix menu's own keys. A choice's key is the one the menu offers it on, whatever kind of
-// blocker it is for, so no merge fix may take one.
-const (
-	resolveKey     = "n"
-	closeKey       = "x"
-	updateKey      = "u"
-	logKey         = "l"
-	rerunKey       = "r"
-	readyKey       = "r"
-	mergeAnywayKey = "m"
-	abortKey       = "a"
-	pushKey        = "p"
+// blocker it is for, so no merge fix may take one. Each is declared through menuKey, so
+// menuKeys holds every key a choice can take.
+var (
+	resolveKey     = menuKey("n")
+	closeKey       = menuKey("x")
+	updateKey      = menuKey("u")
+	logKey         = menuKey("l")
+	rerunKey       = menuKey("r")
+	readyKey       = menuKey("r")
+	mergeAnywayKey = menuKey("m")
+	abortKey       = menuKey("a")
+	pushKey        = menuKey("p")
 )
 
-var menuKeys = []string{resolveKey, closeKey, updateKey, logKey, rerunKey, mergeAnywayKey, abortKey, pushKey}
+// menuKeys is each key the fix menu offers a choice of its own on, once, in the order declared.
+var menuKeys []string
+
+// menuKey declares key as one the fix menu offers a choice on, and is key.
+func menuKey(key string) string {
+	if !slices.Contains(menuKeys, key) {
+		menuKeys = append(menuKeys, key)
+	}
+	return key
+}
 
 // RefusedFix says why a merge fix cannot have its key, and is nil where the key is free: one the
 // fix menu offers a choice of its own on, or one that closes the menu.
