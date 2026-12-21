@@ -163,8 +163,15 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **Whether a key may change a pull request is `refusal`'s alone**, which `writable` and
   `mergeable` both ask, so a single key and a batch never disagree.
 - **A key that waits on the network runs in the background**, through `work` in
-  `work.go`, so the list stays usable and the footer names it until it ends. Every client
-  it runs, git included, goes through `pullrequests.Run`, which a read's client shares.
+  `work.go`, so the list stays usable and the footer names it until it ends.
+- **Every client prs starts goes through one door, `runReading` in
+  `internal/pullrequests/pullrequest.go`**, reached as `pullrequests.Run`, `RunWithin`, or
+  `RunFeeding` for a client that reads stdin, such as the clipboard tool `y` runs. A read's
+  client shares it, git included, so each one runs in a session of its own, under a timeout,
+  with git's prompt and editor off. Two exceptions sit outside it. `RunDetached`, in the
+  same file, runs the recaps write past prs's exit. The handovers in
+  `internal/board/actions.go` give the terminal to nvim or the editor through gotermboard's
+  `HandOver`.
 - **Every handover to nvim's Diffview goes through gotermboard's `NvimDiff`, in
   `handOverDiff`**, so prs writes no Diffview command, exit status, socket or variable of
   its own, and every handover names the tmux window for its pull request.

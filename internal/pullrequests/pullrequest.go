@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -185,13 +186,26 @@ func Run(ctx context.Context, dir string, argv ...string) ([]byte, error) {
 // RunWithin is Run, bounded by within rather than a read's timeout.
 func RunWithin(ctx context.Context, within time.Duration, dir string, argv ...string) ([]byte, error) {
 	out, said, err := runFor(ctx, within, dir, argv[0], argv[1:]...)
+	return out, saidOrError(said, err)
+}
+
+// RunFeeding is RunWithin with input on the client's stdin in place of a closed one, for a
+// client that reads what it acts on there, such as a clipboard tool.
+func RunFeeding(ctx context.Context, within time.Duration, dir, input string, argv ...string) ([]byte, error) {
+	out, said, err := runReading(ctx, within, dir, strings.NewReader(input), argv[0], argv[1:]...)
+	return out, saidOrError(said, err)
+}
+
+// saidOrError is how Run fails: with the first line the client said, or with err where it
+// said nothing or gave no answer.
+func saidOrError(said string, err error) error {
 	switch {
 	case errors.Is(err, ErrNoAnswer), err != nil && said == "":
-		return out, err
+		return err
 	case err != nil:
-		return out, errors.New(said)
+		return errors.New(said)
 	}
-	return out, nil
+	return nil
 }
 
 // RunDetached runs a command that is to finish whether or not prs is still open, such as one
@@ -238,10 +252,17 @@ func run(ctx context.Context, dir string, name string, args ...string) ([]byte, 
 
 // runFor is run bounded by within.
 func runFor(ctx context.Context, within time.Duration, dir string, name string, args ...string) ([]byte, string, error) {
+	return runReading(ctx, within, dir, nil, name, args...)
+}
+
+// runReading is runFor with stdin read from stdin, and closed where stdin is nil. Every client
+// prs starts, bar RunDetached's, starts here.
+func runReading(ctx context.Context, within time.Duration, dir string, stdin io.Reader, name string, args ...string) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	cmd.Stdin = stdin
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }

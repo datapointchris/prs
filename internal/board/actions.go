@@ -901,14 +901,10 @@ func (b *Board) copyBranch(pr pullrequests.PullRequest) (string, error) {
 	if argv == nil {
 		return "", errors.New("no clipboard tool found: install wl-clipboard or xclip")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Stdin = strings.NewReader(pr.Branch)
 	// On PATH is not the same as able to run: wl-copy exits 1 with no compositor to talk
 	// to, as over ssh.
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("%s could not take the branch: %s", argv[0], gotermboard.LastLine(out, err))
+	if _, err := pullrequests.RunFeeding(context.Background(), commandTimeout, "", pr.Branch, argv...); err != nil {
+		return "", fmt.Errorf("%s could not take the branch: %w", argv[0], err)
 	}
 	return "copied " + pr.Branch, nil
 }
