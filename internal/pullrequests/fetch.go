@@ -6,27 +6,54 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
+	"syscall"
+	"time"
 )
 
-// checkouts holds a lock per checkout path, so git fetches into one checkout one at a time.
-// Two at once contend for its ref locks, and one of them fails.
-var checkouts = struct {
-	sync.Mutex
-	locks map[string]*sync.Mutex
-}{locks: map[string]*sync.Mutex{}}
+// checkoutLockPoll is how often a fetch waiting on another's lock tries it again. A flock that
+// blocks cannot hear a canceled context.
+const checkoutLockPoll = 100 * time.Millisecond
 
-func checkoutLock(dir string) *sync.Mutex {
-	checkouts.Lock()
-	defer checkouts.Unlock()
-	lock, ok := checkouts.locks[dir]
-	if !ok {
-		lock = &sync.Mutex{}
-		checkouts.locks[dir] = lock
+// lockCheckout waits until no other prs, in this process or another, holds the checkout's
+// lock, then holds it until release. git fetches into one checkout one at a time, because two
+// at once contend for its ref locks and one of them fails, and a board and a prs tui --pr can
+// both fetch into one checkout. The lock is a flock on prs.lock in the repository's common git
+// directory, so every worktree of one repository shares it. The kernel frees it when its
+// holder exits, however it exits. The file is never removed, because a process that removed it
+// would lock a new file while another still held the old one.
+func lockCheckout(ctx context.Context, checkout string) (release func(), err error) {
+	out, err := Run(ctx, checkout, "git", "rev-parse", "--git-common-dir")
+	if err != nil {
+		return nil, fmt.Errorf("git could not find the repository of %s: %w", checkout, err)
 	}
-	return lock
+	dir := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(checkout, dir)
+	}
+	path := filepath.Join(dir, "prs.lock")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("could not open the checkout's lock: %w", err)
+	}
+	for {
+		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return func() { _ = file.Close() }, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) {
+			_ = file.Close()
+			return nil, fmt.Errorf("could not take the lock %s: %w", path, err)
+		}
+		select {
+		case <-ctx.Done():
+			_ = file.Close()
+			return nil, fmt.Errorf("another prs held the lock %s: %w", path, ctx.Err())
+		case <-time.After(checkoutLockPoll):
+		}
+	}
 }
 
 // CheckoutOf is the pull request's checkout on this disk, which d, a window action and bbkt
@@ -214,9 +241,11 @@ func Fetch(ctx context.Context, t LocalDiff) (Fetched, error) { return fetch(ctx
 func FetchHead(ctx context.Context, t LocalDiff) (Fetched, error) { return fetch(ctx, t, false) }
 
 func fetch(ctx context.Context, t LocalDiff, withBase bool) (Fetched, error) {
-	lock := checkoutLock(t.Checkout)
-	lock.Lock()
-	defer lock.Unlock()
+	release, err := lockCheckout(ctx, t.Checkout)
+	if err != nil {
+		return Fetched{}, fmt.Errorf("could not fetch #%d in %s: %w", t.Number, t.Repo, err)
+	}
+	defer release()
 	head := []string{"git", "fetch", "--quiet", "--force"}
 	if !withBase {
 		head = append(head, "--no-write-fetch-head", "--no-auto-maintenance")

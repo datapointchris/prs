@@ -495,6 +495,7 @@ esac
 'merge --continue'|'merge --abort') rm -f MERGE_HEAD; exit 0 ;;
 'log --oneline') printf '%%s\n' '9f8e7d6 chore: merge add-cache into cache-metrics' '4c5d6e7 Add the cache'; exit 0 ;;
 'symbolic-ref --quiet') exit 1 ;;
+'rev-parse --git-common-dir') mkdir -p .git; echo .git; exit 0 ;;
 esac
 case "$*" in
 *--diff-filter=U*) cat %[2]q 2>/dev/null; exit 0 ;;

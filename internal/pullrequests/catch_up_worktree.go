@@ -119,9 +119,11 @@ func (w CatchUpWorktree) tracking() string { return "refs/remotes/origin/" + w.B
 // than lost, and one on a branch is no worktree prs added. A head that already holds the base
 // needs no merge, and the worktree goes again.
 func (w CatchUpWorktree) Start(ctx context.Context) (CatchUp, error) {
-	lock := checkoutLock(w.Target.Checkout)
-	lock.Lock()
-	defer lock.Unlock()
+	release, err := lockCheckout(ctx, w.Target.Checkout)
+	if err != nil {
+		return NoCatchUp, err
+	}
+	defer release()
 	registered, err := w.registered(ctx)
 	if err != nil {
 		return NoCatchUp, err
@@ -286,9 +288,11 @@ func (w CatchUpWorktree) Abort(ctx context.Context) (bool, error) {
 
 // Remove removes the worktree from the checkout, which git refuses while it holds changes.
 func (w CatchUpWorktree) Remove(ctx context.Context) error {
-	lock := checkoutLock(w.Target.Checkout)
-	lock.Lock()
-	defer lock.Unlock()
+	release, err := lockCheckout(ctx, w.Target.Checkout)
+	if err != nil {
+		return err
+	}
+	defer release()
 	return w.removeHeld(ctx)
 }
 
