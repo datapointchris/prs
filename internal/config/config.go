@@ -41,6 +41,10 @@ type Config struct {
 	File string
 	// Exists says the file was there to read.
 	Exists bool
+	// UnknownKeys is each key the file holds that this release does not read, as "line <n>:
+	// <key>". Load ignores them, because the file can be written for a newer release before
+	// this machine installs it. A key it reads with a value it cannot take still fails Load.
+	UnknownKeys []string
 	// Registry is the repo registry's path. Where it is empty, prs reads Owners whole, and
 	// with no Owners either, the repos the GitHub token's own account holds. ReposFrom is
 	// the layer that chose.
@@ -441,6 +445,30 @@ func TUIDisplayFile() (string, error) {
 	return xdgPath("XDG_STATE_HOME", filepath.Join(".local", "state"), "tui-display.json")
 }
 
+// unknownField is how yaml names a key that no field of the type decoded into reads.
+var unknownField = regexp.MustCompile(`^line (\d+): field (.+) not found in type `)
+
+// unknownKeys is each key in raw that Load does not read, as "line <n>: <key>", read by
+// decoding raw again with every key required to be known. raw has already decoded once
+// without that, so each error left names an unknown key.
+func unknownKeys(raw []byte) []string {
+	decoder := yaml.NewDecoder(bytes.NewReader(raw))
+	decoder.KnownFields(true)
+	var strict file
+	var typeErr *yaml.TypeError
+	if !errors.As(decoder.Decode(&strict), &typeErr) {
+		return nil
+	}
+	keys := make([]string, 0, len(typeErr.Errors))
+	for _, said := range typeErr.Errors {
+		if found := unknownField.FindStringSubmatch(said); found != nil {
+			said = "line " + found[1] + ": " + found[2]
+		}
+		keys = append(keys, said)
+	}
+	return keys
+}
+
 func xdgPath(variable, fallback, name string) (string, error) {
 	dir := os.Getenv(variable)
 	if dir == "" {
@@ -469,12 +497,11 @@ func Load() (Config, error) {
 		return cfg, fmt.Errorf("reading %s: %w", path, err)
 	default:
 		cfg.Exists = true
-		decoder := yaml.NewDecoder(bytes.NewReader(raw))
-		decoder.KnownFields(true)
 		// An empty file says nothing, which yaml reports as io.EOF.
-		if err := decoder.Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
+		if err := yaml.NewDecoder(bytes.NewReader(raw)).Decode(&doc); err != nil && !errors.Is(err, io.EOF) {
 			return cfg, fmt.Errorf("reading %s: %w", path, err)
 		}
+		cfg.UnknownKeys = unknownKeys(raw)
 	}
 	if cfg.Registry, cfg.Owners, cfg.ReposFrom, err = repos(doc); err != nil {
 		return cfg, fmt.Errorf("%s: %w", path, err)

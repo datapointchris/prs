@@ -415,6 +415,9 @@ func loadBoard() (*board.Board, config.Config, error) {
 	if err != nil {
 		return nil, cfg, err
 	}
+	for _, key := range cfg.UnknownKeys {
+		_, _ = fmt.Fprintf(os.Stderr, "prs %s ignores a key it does not read in %s, %s\n", version, cfg.File, key)
+	}
 	repos := board.Repos{From: cfg.ReposFrom, Registry: cfg.Registry}
 	switch cfg.ReposFrom {
 	case config.FromOwners:

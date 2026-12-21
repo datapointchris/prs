@@ -151,6 +151,9 @@ for the shell itself, and a command that puts one inside quotes of its own is re
 				file += pal.Paint(gotermstyle.CodeYellow, "  not there")
 			}
 			_, _ = fmt.Fprintf(out, "%s  %s\n", pal.Bold("config  "), file)
+			for _, key := range cfg.UnknownKeys {
+				_, _ = fmt.Fprintf(out, "%s  %s  %s\n", pal.Bold("ignored "), key, pal.Paint(gotermstyle.CodeYellow, "prs "+version+" does not read it"))
+			}
 			switch cfg.ReposFrom {
 			case config.FromOwners:
 				_, _ = fmt.Fprintf(out, "%s  %s  from %s\n", pal.Bold("owners  "), strings.Join(cfg.Owners, ", "), cfg.ReposFrom)
