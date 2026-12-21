@@ -1211,7 +1211,7 @@ func TestTheFixMenuUpdatesABranchReadiesADraftAndReadsOrRerunsFailingChecks(t *t
 	term.Press("j", "j", "f")
 	term.WaitFor("Its checks fail: test.")
 	term.WaitFor("merge anyway: GitHub merges it with these checks failing")
-	term.WaitFor("read the failing log: gh run view --log-failed on run 2401")
+	term.WaitFor("read the failing log: gh run view on run 2401")
 	term.Press("l")
 	term.WaitFor("--- FAIL: TestFetch")
 	if !s.ran(t, "run", "view", "2401", "--log-failed", "--repo", "acme/widget") {

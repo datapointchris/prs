@@ -270,7 +270,7 @@ func (b *Board) fixesFor(kind blocker, menu fixMenu) ([]string, []fixChoice) {
 		if provider.UpdateBranch != nil {
 			argv, inCheckout := provider.UpdateBranch(pr)
 			choices = append(choices, fixChoice{
-				key: updateKey, label: fmt.Sprintf("update the branch: %s merges %s into it on GitHub, and its checks run again", strings.Join(argv[:3], " "), pr.Base),
+				key: updateKey, label: fmt.Sprintf("update the branch: %s merges %s into it on GitHub, and its checks run again", commandWords(argv), pr.Base),
 				run: func(*gotermboard.Model) tea.Cmd {
 					return b.hostVerb(pr, argv, inCheckout, "update", fmt.Sprintf("merging %s into the branch of %s #%d on GitHub", pr.Base, pr.Slug, pr.Number),
 						fmt.Sprintf("merged %s into the branch of %s #%d on GitHub, so its checks run again", pr.Base, pr.Slug, pr.Number))
@@ -284,7 +284,7 @@ func (b *Board) fixesFor(kind blocker, menu fixMenu) ([]string, []fixChoice) {
 		if provider.Ready != nil {
 			argv, inCheckout := provider.Ready(pr)
 			choices = append(choices, fixChoice{
-				key: readyKey, label: fmt.Sprintf("ready for review: %s takes it out of draft", strings.Join(argv[:3], " ")),
+				key: readyKey, label: fmt.Sprintf("ready for review: %s takes it out of draft", commandWords(argv)),
 				run: func(*gotermboard.Model) tea.Cmd {
 					return b.hostVerb(pr, argv, inCheckout, "mark ready", fmt.Sprintf("marking %s #%d ready for review", pr.Slug, pr.Number),
 						fmt.Sprintf("marked %s #%d ready for review", pr.Slug, pr.Number))
@@ -399,14 +399,23 @@ func (b *Board) checkFixes(pr pullrequests.PullRequest, detail *pullrequests.Det
 		return about, nil
 	}
 	which := "run " + strings.Join(runs, ", ")
+	logArgv, _ := provider.FailedLog(pr, runs[0])
+	rerunArgv, _ := provider.Rerun(pr, runs[0])
 	return about, []fixChoice{
-		{key: logKey, label: fmt.Sprintf("read the failing log: gh run view --log-failed on %s, full screen", which), run: func(m *gotermboard.Model) tea.Cmd {
+		{key: logKey, label: fmt.Sprintf("read the failing log: %s on %s, full screen", commandWords(logArgv), which), run: func(m *gotermboard.Model) tea.Cmd {
 			return b.readFailingLog(pr, provider, runs)
 		}},
-		{key: rerunKey, label: fmt.Sprintf("rerun the failed jobs: gh run rerun --failed on %s", which), run: func(m *gotermboard.Model) tea.Cmd {
+		{key: rerunKey, label: fmt.Sprintf("rerun the failed jobs: %s on %s", commandWords(rerunArgv), which), run: func(m *gotermboard.Model) tea.Cmd {
 			return b.rerunFailed(pr, provider, runs)
 		}},
 	}
+}
+
+// commandWords is how a fix-menu label names a host command: its client and the client's
+// subcommand, such as gh run view, read from the argv the Provider builds, so a label says
+// what the choice runs.
+func commandWords(argv []string) string {
+	return strings.Join(argv[:min(3, len(argv))], " ")
 }
 
 // failedChecks is the name of each failed check the detail holds, and each run among them, as
