@@ -70,7 +70,8 @@ type Provider struct {
 // https://github.com/<owner>/<name>/actions/runs/<run>/job/<job>.
 var actionsRun = regexp.MustCompile(`/actions/runs/(\d+)`)
 
-// Providers is a Provider for each name registry.Providers holds.
+// Providers is every host prs reads, and the one list of them: ProviderNames gives the
+// registry its known names, and a window action may name only these.
 var Providers = []Provider{
 	{
 		Name:      registry.GitHub,
@@ -170,6 +171,15 @@ func (p Provider) Word(standing Standing) string {
 		}
 	}
 	return strings.ToUpper(standing.String())
+}
+
+// ProviderNames is the Name of each of Providers, in its order.
+func ProviderNames() []string {
+	names := make([]string, 0, len(Providers))
+	for _, provider := range Providers {
+		names = append(names, provider.Name)
+	}
+	return names
 }
 
 // ProviderOf is the Provider named name.

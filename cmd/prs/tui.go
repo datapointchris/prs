@@ -422,7 +422,7 @@ func loadBoard() (*board.Board, config.Config, error) {
 	case config.FromViewer:
 		repos.Owners = []string{pullrequests.ViewerOwner}
 	default:
-		if repos.Repos, err = registry.Load(cfg.Registry); err != nil {
+		if repos.Repos, err = registry.Load(cfg.Registry, pullrequests.ProviderNames()); err != nil {
 			return nil, cfg, err
 		}
 	}

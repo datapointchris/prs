@@ -11,14 +11,12 @@ import (
 	"strings"
 )
 
-// The providers a repo can name. A file names its default, and an entry can override it.
+// The names of the providers prs reads. A file names its default, and an entry can override
+// it. Which names a registry may use is the caller's to say, from the providers it reads.
 const (
 	GitHub    = "github"
 	Bitbucket = "bitbucket"
 )
-
-// Providers is every provider a registry may name.
-var Providers = []string{GitHub, Bitbucket}
 
 // Repo is one active registry entry.
 type Repo struct {
@@ -46,8 +44,9 @@ type document struct {
 	} `json:"repos"`
 }
 
-// Load reads every active repo the file names, in the file's order.
-func Load(path string) ([]Repo, error) {
+// Load reads every active repo the file names, in the file's order. It refuses a repo on a
+// provider outside known.
+func Load(path string, known []string) ([]Repo, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("reading the registry: %w", err)
@@ -75,9 +74,9 @@ func Load(path string) ([]Repo, error) {
 		if provider == "" {
 			provider = fallback
 		}
-		if !slices.Contains(Providers, provider) {
+		if !slices.Contains(known, provider) {
 			return nil, fmt.Errorf("the registry %s puts %q on %q, and prs reads %s",
-				path, entry.Name, provider, strings.Join(Providers, " and "))
+				path, entry.Name, provider, strings.Join(known, " and "))
 		}
 		repos = append(repos, Repo{
 			Name: entry.Name, Owner: *entry.Owner, Slug: *entry.Owner + "/" + entry.Name,

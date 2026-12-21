@@ -26,10 +26,17 @@ const commandTimeout = 30 * time.Second
 // and the ? overlay list them first.
 func (b *Board) Actions() []gotermboard.Action { return b.actions }
 
-// Refused says why a window action cannot have its key, and is nil where the key is free.
-// A board's key sits ahead of the table's, so a window action on a bound key would take it.
-// esc backs out of whatever is open, which no table action names.
+// Refused says why a window action cannot be offered, and is nil where it can: its key is
+// taken, or its providers name a host prs does not read. A board's key sits ahead of the
+// table's, so a window action on a bound key would take it. esc backs out of whatever is
+// open, which no table action names. A host prs does not read would never match a row, so
+// the action would be offered nowhere and say nothing.
 func Refused(window config.WindowAction) error {
+	for _, name := range window.Providers {
+		if _, err := pullrequests.ProviderOf(name); err != nil {
+			return fmt.Errorf("providers names %q, and prs reads %s", name, strings.Join(pullrequests.ProviderNames(), " and "))
+		}
+	}
 	for _, action := range new(Board).keyTable(nil) {
 		if slices.Contains(action.Keys, window.Key) {
 			return fmt.Errorf("key %q is prs's own, for %s", window.Key, action.Label)
