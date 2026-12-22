@@ -593,6 +593,35 @@ func (s standIn) ran(t *testing.T, lines ...string) bool {
 	return strings.Contains(string(recorded), strings.Join(lines, "\n")+"\n")
 }
 
+// called says whether one recorded call of program holds every value among its arguments and
+// its cwd= line, in any order. gotermboard writes the flags and their order for tmux and nvim,
+// so a test names only the values prs hands it.
+func (s standIn) called(t *testing.T, program string, values ...string) bool {
+	t.Helper()
+	recorded, err := os.ReadFile(s.recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(recorded), "\n")
+	var starts []int
+	for i := 1; i < len(lines); i++ {
+		if strings.HasPrefix(lines[i], "cwd=") {
+			starts = append(starts, i-1)
+		}
+	}
+	for i, start := range starts {
+		end := len(lines)
+		if i+1 < len(starts) {
+			end = starts[i+1]
+		}
+		call := lines[start:end]
+		if call[0] == program && !slices.ContainsFunc(values, func(value string) bool { return !slices.Contains(call[1:], value) }) {
+			return true
+		}
+	}
+	return false
+}
+
 // run runs the built prs with args in the stand-in's environment, and returns its stdout,
 // its stderr and its exit status.
 func (s standIn) run(t *testing.T, args ...string) (string, string, int) {
@@ -807,7 +836,7 @@ func TestTheBoardSortsPeopleAboveBotsAndClosedBelowInWordsShowsTheDocumentBeside
 	term.WaitFor("opened review widget #12 in a tmux window")
 	// Bubble Tea runs tmux info itself to learn the terminal's colors, so the window is one
 	// call among those recorded.
-	if !s.ran(t, "new-window", "-n", "review widget #12", "-c", s.checkout, "claude '/review-pr 12'") {
+	if !s.called(t, "tmux", "review widget #12", s.checkout, "claude '/review-pr 12'") {
 		t.Error("r did not open the review's tmux window in the checkout")
 	}
 
@@ -1076,7 +1105,7 @@ func TestEveryKeyThatActsLeavesPrsOnTheListAndAMergedRowMovesToRecentlyClosedAtO
 	if !s.ran(t, "git", "cwd="+s.checkout, "fetch", "--quiet", "--force", "origin", "pull/13/head:refs/remotes/origin/pr/13") {
 		t.Error("d should fetch the head into its own ref in the checkout")
 	}
-	if !s.ran(t, "nvim", "cwd="+s.checkout, "--listen", filepath.Join(s.tmp, "prs-diff-widget-13.sock"), "-S") ||
+	if !s.called(t, "nvim", "cwd="+s.checkout, filepath.Join(s.tmp, "prs-diff-widget-13.sock")) ||
 		!s.diffed(t, "origin/add-cache...refs/remotes/origin/pr/13") {
 		t.Error("d should diff three-dot against the base the listing reports, in the checkout")
 	}
@@ -1095,7 +1124,7 @@ func TestEveryKeyThatActsLeavesPrsOnTheListAndAMergedRowMovesToRecentlyClosedAtO
 		t.Errorf("the threads file should name the diff's base and each thread's line and side:\n%s", raw)
 	}
 	// A program split into the window reads the pull request off its name.
-	if !s.ran(t, "rename-window", "-t", "%1", "diff widget #13") || !s.ran(t, "rename-window", "-t", "%1", "prs") {
+	if !s.called(t, "tmux", "diff widget #13") || !s.called(t, "tmux", "prs") {
 		t.Error("d should name prs's tmux window for the diff while nvim has it, then give its name back")
 	}
 	term.Press("m")
@@ -1143,14 +1172,15 @@ func TestARefusedMergeOpensTheFixMenuOnItsConflictsWhichMergeTheBaseInAWorktreeA
 	if !s.ran(t, "git", "cwd="+s.checkout, "fetch", "--quiet", "origin", "+refs/heads/cache-metrics:refs/remotes/origin/cache-metrics") ||
 		!s.ran(t, "git", "cwd="+s.checkout, "worktree", "add", "--quiet", "--detach", worktree, "refs/remotes/origin/cache-metrics") ||
 		!s.ran(t, "git", "cwd="+worktree, "merge", "--no-ff", "-m", "chore: merge add-cache into cache-metrics", "origin/add-cache") ||
-		!s.ran(t, "nvim", "cwd="+worktree, "--listen", filepath.Join(s.tmp, "prs-diff-widget-13.sock"), "-S") ||
-		!s.ran(t, "rename-window", "-t", "%1", "diff widget #13") {
+		!s.called(t, "nvim", "cwd="+worktree, filepath.Join(s.tmp, "prs-diff-widget-13.sock")) ||
+		!s.called(t, "tmux", "diff widget #13") {
 		t.Error("n should merge the base into the head branch in a detached worktree, then open nvim there under the diff's window name")
 	}
 
 	term.Press("c")
 	term.WaitForPattern(underRow("Count cache hits", "claude fixing"))
-	if !s.ran(t, "new-window", "-d", "-n", "fix widget #13", "-c", s.checkout,
+	// -d is what opens the window behind the board.
+	if !s.called(t, "tmux", "-d", "fix widget #13", s.checkout,
 		"FIX_WORKTREE="+worktree+" FIX_LOG='' claude '/make-mergeable 13 conflicts'") {
 		t.Error("c should open the configured fix behind the board, handed the worktree")
 	}
@@ -1242,7 +1272,7 @@ func TestTheFixMenuUpdatesABranchReadiesADraftAndReadsOrRerunsFailingChecks(t *t
 	term.WaitFor("Its checks fail: test.")
 	term.Press("c")
 	term.WaitForPattern(underRow("Count cache hits", "claude fixing"))
-	if !s.ran(t, "-c", s.checkout, "FIX_WORKTREE='' FIX_LOG="+filepath.Join(s.tmp, "prs-failing-log-github-acme.widget-13.txt")+" claude '/make-mergeable 13 failing-checks'") {
+	if !s.called(t, "tmux", s.checkout, "FIX_WORKTREE='' FIX_LOG="+filepath.Join(s.tmp, "prs-failing-log-github-acme.widget-13.txt")+" claude '/make-mergeable 13 failing-checks'") {
 		t.Error("c should hand the configured fix the failing log's path")
 	}
 	term.Press("q")
