@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/datapointchris/gotermboard"
@@ -95,9 +96,11 @@ type Board struct {
 	// the last run's, which a provider's rows come from until its first read here lands.
 	listings *listingCache
 	// cursor is the key of the row under the cursor, and held that row where a read moved or
-	// dropped it.
-	cursor string
-	held   *heldRow
+	// dropped it. cursorMu guards cursor, because the detail reads ask for it from a goroutine
+	// of their own.
+	cursorMu sync.Mutex
+	cursor   string
+	held     *heldRow
 }
 
 // Configured is what the config adds to the board: the keys that open tmux windows, the fixes
@@ -183,7 +186,7 @@ func (b *Board) listingSource(provider pullrequests.Provider, name string, every
 		if open && b.readDetails {
 			b.details.Prefetch(ctx, provider, slices.DeleteFunc(slices.Clone(listing.PullRequests), func(pr pullrequests.PullRequest) bool {
 				return !readsDetail(pr)
-			}))
+			}), b.cursorKey)
 		}
 		if b.diffs != nil {
 			b.diffs.Prefetch(ctx, name, pullrequests.Finish(slices.Clone(listing.PullRequests), b.repos, time.Now()))
@@ -442,7 +445,18 @@ func (b *Board) listedOpen(key string) bool {
 }
 
 // CursorOn is gotermboard.CursorBoard's.
-func (b *Board) CursorOn(key string) { b.cursor = key }
+func (b *Board) CursorOn(key string) {
+	b.cursorMu.Lock()
+	defer b.cursorMu.Unlock()
+	b.cursor = key
+}
+
+// cursorKey is the key of the row under the cursor.
+func (b *Board) cursorKey() string {
+	b.cursorMu.Lock()
+	defer b.cursorMu.Unlock()
+	return b.cursor
+}
 
 // MoveEvery is gotermboard.MovingBoard's. The strip turns its spinner while a read runs and
 // holds still otherwise, so a read never grows the footer and takes a row's line.

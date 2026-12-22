@@ -2,6 +2,7 @@ package pullrequests
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 )
@@ -196,7 +197,11 @@ func (d *Details) Of(pr PullRequest) DetailState {
 // row. prs is that provider's whole listing, so it also drops the detail of each of the
 // provider's pull requests prs does not hold. It returns at once, and the channel closes
 // when every read it started has ended.
-func (d *Details) Prefetch(ctx context.Context, provider Provider, prs []PullRequest) <-chan struct{} {
+//
+// first is the key of the pull request to read ahead of the rest, such as the cursor's. It is
+// asked as each read is about to start, so a cursor that moves while the reads run, or that
+// lands on a row only after they began, still waits on no more than those under way.
+func (d *Details) Prefetch(ctx context.Context, provider Provider, prs []PullRequest, first func() string) <-chan struct{} {
 	done := make(chan struct{})
 	if provider.Detail == nil {
 		close(done)
@@ -207,8 +212,12 @@ func (d *Details) Prefetch(ctx context.Context, provider Provider, prs []PullReq
 		defer close(done)
 		slots := make(chan struct{}, detailsAtOnce)
 		var wg sync.WaitGroup
-		for _, pr := range due {
+		for len(due) > 0 {
 			slots <- struct{}{}
+			key := first()
+			at := max(slices.IndexFunc(due, func(pr PullRequest) bool { return pr.Key() == key }), 0)
+			pr := due[at]
+			due = slices.Delete(due, at, at+1)
 			wg.Go(func() {
 				defer func() { <-slots }()
 				detail, err := provider.Detail(ctx, pr)

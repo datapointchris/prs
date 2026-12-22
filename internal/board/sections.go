@@ -193,7 +193,7 @@ type heldRow struct {
 // at once, and the pull request the board opened on is placed by a read of its own, so
 // neither is held.
 func (b *Board) hold(rows []placed) []placed {
-	key := b.cursor
+	key := b.cursorKey()
 	_, closedHere := b.closedHere[key]
 	switch {
 	case key == "" || closedHere || b.openedOn != nil && b.openedOn.key == key:

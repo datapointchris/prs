@@ -177,9 +177,9 @@ A pull request's document is markdown, under a line naming its repo, author and 
   post the Review section shows is left out of the conversation.
 
 Checks, Files and Comments fill in once the pull request's own read lands, and say they
-are reading until then. Review fills in then too, except that a window running a review
-round shows it at once. Bitbucket's client reads no more than
-its listing, so a Bitbucket pull request's document has no Review, Checks, Files or
+are reading until then. The row under the cursor is read ahead of the rest. Review fills
+in then too, except that a window running a review round shows it at once. Bitbucket's
+client reads no more than its listing, so a Bitbucket pull request's document has no Review, Checks, Files or
 Comments.
 
 Each listed pull request's diff, recently closed ones included, is read once its list

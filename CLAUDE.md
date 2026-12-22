@@ -232,8 +232,9 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   only where no listing holds it. Once merged or closed it sits in its own group above the
   others, never under recently closed.
 - **A pull request's detail never holds up its row.** The board reads each GitHub row's
-  detail in the background after the listing lands, a few at a time. It reads one again
-  when its head commit, update time or checks state moves, or when its last read failed.
+  detail in the background after the listing lands, a few at a time, and takes the cursor's
+  row next whenever it is due. It reads one again when its head commit, update time or
+  checks state moves, or when its last read failed.
 - **A pull request's diff is read from its host, and from its checkout only where the
   host's client has no diff.** The board writes nothing into a checkout nobody asked it to,
   so `FetchHead` fetches a Bitbucket head into `refs/remotes/origin/pr/<n>` alone, with no
