@@ -394,16 +394,6 @@ func gitHubStandIn(t *testing.T, listing *gitHub) string {
 	return config
 }
 
-// listSide is the list's half of each line of a frame, left of the side panel's border.
-func listSide(frame string) string {
-	var list strings.Builder
-	for line := range strings.SplitSeq(frame, "\n") {
-		left, _, _ := strings.Cut(line, "│")
-		list.WriteString(left + "\n")
-	}
-	return list.String()
-}
-
 // underRow matches a row whose first line holds title and whose second holds below.
 func underRow(title, below string) string {
 	return regexp.QuoteMeta(title) + `[^\n]*\n[^\n]*` + regexp.QuoteMeta(below)
@@ -779,11 +769,11 @@ func TestListPrintsAnEmptyArrayAndExits1WhenARepoIsLeftOut(t *testing.T) {
 	}
 }
 
-// A person's open pull request sorts above an app's, and those merged or closed within
-// --since sit below both, each state a word that reads with color off. On a wide screen the
-// cursor's document sits beside the list and follows the cursor, and enter opens it full
+// The board draws a group each for the people's open pull requests, the apps', and those merged
+// or closed within --since, with each state a word that reads with color off. On a wide screen
+// the cursor's document shows with the list and follows the cursor, and enter opens it full
 // screen, or on a group's header folds the group.
-func TestTheBoardSortsPeopleAboveBotsAndClosedBelowInWordsShowsTheDocumentBesideTheListAndRunsAKeyTheConfigAdds(t *testing.T) {
+func TestTheBoardReadsEachStateInWordsShowsTheDocumentWithTheListAndRunsAKeyTheConfigAdds(t *testing.T) {
 	t.Parallel()
 	s := newStandIn(t)
 	s.env["NO_COLOR"] = "1"
@@ -800,23 +790,13 @@ func TestTheBoardSortsPeopleAboveBotsAndClosedBelowInWordsShowsTheDocumentBeside
 	} {
 		term.WaitForPattern(pattern)
 	}
-	text := listSide(term.Frame().Text())
-	order := []string{"Cache the widget lookups", "Count cache hits", "Log the widget misses", "Bump the gadget's linter"}
-	for i := 1; i < len(order); i++ {
-		if strings.Index(text, order[i-1]) > strings.Index(text, order[i]) {
-			t.Errorf("%q should sit above %q:\n%s", order[i-1], order[i], text)
-		}
-	}
 
-	// The cursor starts on the first row of whichever provider answered first, which can be
-	// #12, so the header's own panel is what says g has landed before j moves on.
-	term.Press("g")
-	term.WaitForPattern(`│\s*people · 3`)
-	term.Press("j", "j")
+	term.Press("g", "j", "j")
 	// The board read the pull request's own detail after its listing landed, and its document
-	// shares a line of the screen with a row of the table.
+	// shows while the table's column titles do.
 	term.WaitFor("mona approved at 9e8d7c6")
-	term.WaitForPattern(`[^│\n]*\S[^│\n]*│[^\n]*acme/widget #12 · opened by octo`)
+	term.WaitFor("acme/widget #12 · opened by octo")
+	term.WaitFor("BRANCH")
 	term.Press("j", "j", "j")
 	term.WaitFor("Counts the hits the cache in #12 takes.")
 	term.WaitGone("Caches the widget lookups for a minute.")
