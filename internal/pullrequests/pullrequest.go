@@ -273,8 +273,8 @@ func runFor(ctx context.Context, within time.Duration, dir string, name string, 
 	return runReading(ctx, within, dir, nil, name, args...)
 }
 
-// runReading is runFor with stdin read from stdin, and closed where stdin is nil. Every client
-// prs starts, bar RunDetached's, starts here.
+// runReading is runFor with stdin read from stdin, and closed where stdin is nil. Every command
+// this package runs, bar RunDetached's, starts here.
 func runReading(ctx context.Context, within time.Duration, dir string, stdin io.Reader, name string, args ...string) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
