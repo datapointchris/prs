@@ -54,9 +54,9 @@ print the same counts.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
-			window, err := pullrequests.ParseSince(since, time.Local)
+			window, err := sinceFlag(since)
 			if err != nil {
-				return goclikit.UsageError(fmt.Errorf("--since %w", err))
+				return err
 			}
 			var end time.Time
 			if until != "" {
@@ -100,6 +100,19 @@ print the same counts.`,
 		"Count up to then, in --since's forms, a day taking in the whole of it; now where unset")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the numbers as one JSON object, in the shape cmd/prs/summary.schema.json gives")
 	return cmd
+}
+
+// sinceFlag reads the text --since was given, and refuses one that starts at or after now,
+// because nothing has happened in that window and its zeros would read as a quiet one.
+func sinceFlag(text string) (pullrequests.Since, error) {
+	window, err := pullrequests.ParseSince(text, time.Local)
+	if err != nil {
+		return window, goclikit.UsageError(fmt.Errorf("--since %w", err))
+	}
+	if now := time.Now(); !window.From(now).Before(now) {
+		return window, goclikit.UsageError(fmt.Errorf("--since %s starts at or after now, so its window holds nothing", text))
+	}
+	return window, nil
 }
 
 // openSummary is the Summary tab over the board's repos, keeping the merged and closed pull

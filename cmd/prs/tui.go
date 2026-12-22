@@ -287,9 +287,9 @@ list or that recap could not be read, or the list printed a line that is not a w
 			if diffed && ref == nil {
 				return goclikit.UsageError(errors.New("--diff opens the diff of the pull request --pr names, so give --pr"))
 			}
-			window, err := pullrequests.ParseSince(since, time.Local)
+			window, err := sinceFlag(since)
 			if err != nil {
-				return goclikit.UsageError(fmt.Errorf("--since %w", err))
+				return err
 			}
 			if !printing && !onTerminal() {
 				return goclikit.UsageError(errors.New("prs tui needs a terminal; --once prints one frame and --json the snapshot"))

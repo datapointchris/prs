@@ -178,7 +178,7 @@ func TestTheSummaryTabCountsEachWindowChartsItAndPaintsFromItsCacheOnTheNextStar
 // prs summary --json prints the tab's numbers in the shape its schema gives. A second run
 // reads only what changed since the first, and a window past what the cache reaches reads
 // back to its start. A pull request reopened after a run leaves the closed counts on the
-// next.
+// next. A window starting after now is a usage error, never a count of zero.
 func TestSummaryJSONHoldsItsSchemaAndReadsOnlyWhatChangedOrWhatTheCacheLacks(t *testing.T) {
 	t.Parallel()
 	s := newStandIn(t)
@@ -247,5 +247,9 @@ func TestSummaryJSONHoldsItsSchemaAndReadsOnlyWhatChangedOrWhatTheCacheLacks(t *
 	}
 	if !slices.ContainsFunc(s.github.queries()[second:], func(query string) bool { return regexp.MustCompile(`updated:\S+\.\.\S+`).MatchString(query) }) {
 		t.Errorf("a window past the cache should read back to its start, asked %q", s.github.queries()[second:])
+	}
+
+	if out, _, code := s.run(t, "summary", "--json", "--since", time.Now().AddDate(0, 0, 2).Format(time.DateOnly)); code != 2 || out != "" {
+		t.Errorf("a window starting after now holds nothing to count, but prs summary exited %d and printed %q", code, out)
 	}
 }
