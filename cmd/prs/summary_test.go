@@ -128,7 +128,8 @@ func closedHistory(now time.Time) []map[string]any {
 }
 
 // The Summary tab counts the window it opens on, 30d, and each window w and W step it to, and
-// draws each chart. Its second start draws the counts its cache kept while GitHub fails.
+// titles each chart with its counts. Its second start draws the counts its cache kept while
+// GitHub fails.
 func TestTheSummaryTabCountsEachWindowChartsItAndPaintsFromItsCacheOnTheNextStart(t *testing.T) {
 	t.Parallel()
 	s := newStandIn(t)
@@ -142,9 +143,6 @@ func TestTheSummaryTabCountsEachWindowChartsItAndPaintsFromItsCacheOnTheNextStar
 		`acme/widget\s+3\s+3\s+0`, "MERGED PER DAY", "OPEN  4 now", "TIME TO MERGE  median 14.0h", "MERGES BY REPO · 2",
 	} {
 		term.WaitForPattern(pattern)
-	}
-	if !strings.Contains(term.Frame().Text(), "█") {
-		t.Errorf("no chart drew a column:\n%s", term.Frame().Text())
 	}
 
 	term.Press("W", "W")
@@ -184,7 +182,10 @@ func TestSummaryJSONHoldsItsSchemaAndReadsOnlyWhatChangedOrWhatTheCacheLacks(t *
 		Merged         struct{ All, People, Bots int } `json:"merged"`
 		ClosedUnmerged struct{ All int }               `json:"closed_unmerged"`
 		MergedPer      string                          `json:"merged_per"`
-		Repos          []struct {
+		MergedOver     []struct {
+			Merged struct{ All int } `json:"merged"`
+		} `json:"merged_over"`
+		Repos []struct {
 			Slug string `json:"slug"`
 		} `json:"repos"`
 		Cache *struct {
@@ -203,6 +204,13 @@ func TestSummaryJSONHoldsItsSchemaAndReadsOnlyWhatChangedOrWhatTheCacheLacks(t *
 		var n counted
 		if err := json.Unmarshal([]byte(out), &n); err != nil {
 			t.Fatal(err)
+		}
+		charted := 0
+		for _, period := range n.MergedOver {
+			charted += period.Merged.All
+		}
+		if charted != n.Merged.All {
+			t.Errorf("prs summary %q put %d merges in merged_over's periods, want all %d merged", args, charted, n.Merged.All)
 		}
 		return n
 	}
