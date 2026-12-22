@@ -1328,15 +1328,15 @@ func TestOneQuestionMergesEveryMarkedGreenPullRequestInTurnEachAfterItsOwnRead(t
 	term.WaitFor("acme/widget #24 cannot be marked, because its checks are failing, and GitHub reads its merge state as unstable, not ready")
 	term.Press("j", "space")
 	term.WaitFor("marked acme/widget #25, and m merges the 4 marked")
-	if n := strings.Count(term.Frame().Text(), "◆"); n != 4 {
+	if n := strings.Count(term.Frame().Text(), gotermboard.MarkGlyph); n != 4 {
 		t.Errorf("4 rows should draw the mark, not %d:\n%s", n, term.Frame().Text())
 	}
 
 	term.Press("m")
 	term.WaitFor("merge these 4 pull requests? [Y/n]")
 	for _, pattern := range []string{
-		`merging 4, one at a time`, `◆ acme/widget #21  Pin the cache's clock`, `◆ acme/widget #22  Drop the unused widget flag`,
-		`◆ acme/widget #23  Bump the linter`, `◆ acme/widget #25  Sort the widget imports`,
+		`merging 4, one at a time`, `acme/widget #21  Pin the cache's clock`, `acme/widget #22  Drop the unused widget flag`,
+		`acme/widget #23  Bump the linter`, `acme/widget #25  Sort the widget imports`,
 		`leaving out:\s+acme/widget #24  Retry the flaky fetch — its checks are failing`,
 	} {
 		term.WaitForPattern(pattern)
