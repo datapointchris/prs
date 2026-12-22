@@ -170,8 +170,7 @@ does not read. A window action marked runs_review_round reads running while its 
 open and the round has not finished.
 
 It opens on the tab last moved to, unless --view or --pr names one. Each tab keeps its p
-panel, f summaries, v grouping, and the groups and rows folded and opened, in
-$XDG_STATE_HOME/prs/tui-display.json.
+panel, and the groups and rows folded and opened, in $XDG_STATE_HOME/prs/tui-display.json.
 
 It opens on the rows the last run on the same repos read, kept under $XDG_CACHE_HOME/prs,
 with their age on the first line, and reads each provider behind them. It reads the open
