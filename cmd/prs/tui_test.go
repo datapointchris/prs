@@ -887,7 +887,7 @@ func TestEachRowReadsItsNewestReviewRoundAndItsDocumentHoldsTheRound(t *testing.
 			"<!-- pr-review v7 reviewer=G1 ",
 		},
 		"gadget #5": {
-			"# Review\n\nRound 1 of `7d8516d` stopped 2h ago, before its round comment posted. Running a review again continues it. " +
+			"# Review\n\nRound 1 of `7d8516d` stopped " + gotermboard.Ago(2*time.Hour) + " ago, before its round comment posted. Running a review again continues it. " +
 				"system-design, stale-prose and code-architecture raised 7 findings: 2 correctness · 2 design · 3 prose.",
 		},
 		"widget #13": {
