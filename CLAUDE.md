@@ -24,7 +24,8 @@ the diff keys and the Diff section share, `catch_up_worktree.go` the files a con
 and the worktree the base is merged into the head in, `reference.go` what `--pr` takes and
 how it is read, and `since.go` what `--since` takes.
 `internal/registry` reads the registry file, and `internal/config` reads
-`$XDG_CONFIG_HOME/prs/config.yml` and resolves which repos to read.
+`$XDG_CONFIG_HOME/prs/config.yml` and resolves which repos to read. Both read a path a
+person wrote through `internal/rootedpath`.
 `cmd/prs/list.schema.json` is the shape of one row in `prs list --json` and in
 `prs tui --json`, and a test holds both outputs to it. gotermboard's
 `nvim-diff-threads.schema.json` is the shape of the threads file a diff in nvim is handed,

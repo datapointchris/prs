@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/datapointchris/prs/internal/rootedpath"
 )
 
 // The names of the providers prs reads. A file names its default, and an entry can override
@@ -45,7 +46,7 @@ type document struct {
 }
 
 // Load reads every active repo the file names, in the file's order. It refuses a repo on a
-// provider outside known.
+// provider outside known, and a path rootedpath.Expand refuses.
 func Load(path string, known []string) ([]Repo, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -78,25 +79,19 @@ func Load(path string, known []string) ([]Repo, error) {
 			return nil, fmt.Errorf("the registry %s puts %q on %q, and prs reads %s",
 				path, entry.Name, provider, strings.Join(known, " and "))
 		}
+		// An entry naming no path is a repo not checked out here.
+		var checkout string
+		if entry.Path != "" {
+			if checkout, err = rootedpath.Expand(entry.Path); err != nil {
+				return nil, fmt.Errorf("the registry %s gives %q a path prs cannot read: %w", path, entry.Name, err)
+			}
+		}
 		repos = append(repos, Repo{
 			Name: entry.Name, Owner: *entry.Owner, Slug: *entry.Owner + "/" + entry.Name,
-			Path: expand(entry.Path), Provider: provider,
+			Path: checkout, Provider: provider,
 		})
 	}
 	return repos, nil
-}
-
-// expand reads ~ only at the start, so a tilde inside a path stays literal.
-func expand(path string) string {
-	rest, ok := strings.CutPrefix(path, "~")
-	if !ok {
-		return path
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return path
-	}
-	return filepath.Join(home, rest)
 }
 
 // Hosted is the repos one provider hosts.

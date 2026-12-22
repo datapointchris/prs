@@ -21,6 +21,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/datapointchris/prs/internal/rootedpath"
 )
 
 // RegistryVariable names the registry for one shell, ahead of the config file.
@@ -555,7 +557,7 @@ func worktreeRoot(named string) (string, string, error) {
 		root, err := xdgPath("XDG_DATA_HOME", filepath.Join(".local", "share"), "worktrees")
 		return root, FromDefault, err
 	}
-	root, err := expand(named)
+	root, err := rootedpath.Expand(named)
 	if err != nil {
 		return "", "", fmt.Errorf("worktree_root: %w", err)
 	}
@@ -595,7 +597,7 @@ var ownerName = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
 // owners is refused rather than one silently winning.
 func repos(doc file) (string, []string, string, error) {
 	if named := os.Getenv(RegistryVariable); named != "" {
-		path, err := expand(named)
+		path, err := rootedpath.Expand(named)
 		if err != nil {
 			return "", nil, "", fmt.Errorf("%s: %w", RegistryVariable, err)
 		}
@@ -605,7 +607,7 @@ func repos(doc file) (string, []string, string, error) {
 		return "", nil, "", errors.New("repos_registry and owners each say which repos to read, so name one of them")
 	}
 	if doc.Registry != "" {
-		path, err := expand(doc.Registry)
+		path, err := rootedpath.Expand(doc.Registry)
 		if err != nil {
 			return "", nil, "", fmt.Errorf("repos_registry: %w", err)
 		}
@@ -631,22 +633,6 @@ func repos(doc file) (string, []string, string, error) {
 	default:
 		return "", nil, "", fmt.Errorf("reading the registry at the default %s: %w", path, err)
 	}
-}
-
-// expand turns a ~-rooted path absolute, and refuses one that is neither, because a
-// relative path in a file under $XDG_CONFIG_HOME has nothing sensible to be relative to.
-func expand(path string) (string, error) {
-	if rest, ok := strings.CutPrefix(path, "~/"); ok {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, rest), nil
-	}
-	if !filepath.IsAbs(path) {
-		return "", fmt.Errorf("%q is neither absolute nor ~-rooted", path)
-	}
-	return path, nil
 }
 
 func (a WindowAction) check() error {
