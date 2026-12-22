@@ -2,14 +2,11 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/datapointchris/goclikit"
-	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
-	"github.com/datapointchris/prs/internal/board"
 	"github.com/datapointchris/prs/internal/config"
 	"github.com/datapointchris/prs/internal/pullrequests"
 )
@@ -131,103 +128,7 @@ for the shell itself, and a command that puts one inside quotes of its own is re
 			return err
 		},
 	})
-	cmd.AddCommand(&cobra.Command{
-		Use:   "show",
-		Short: "Print each setting, the value it resolved to, and where that came from",
-		Example: `  # each setting prs resolved, such as the registry and refresh interval, and its source
-  prs config show
-  # the same, read against another registry for one run
-  PRS_REPOS_REGISTRY=./repos.json prs config show`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := config.Load()
-			if err != nil {
-				return err
-			}
-			pal := gotermstyle.PaletteFor(cmd.OutOrStdout())
-			out := cmd.OutOrStdout()
-			file := cfg.File
-			if !cfg.Exists {
-				file += pal.Paint(gotermstyle.CodeYellow, "  not there")
-			}
-			_, _ = fmt.Fprintf(out, "%s  %s\n", pal.Bold("config  "), file)
-			for _, key := range cfg.UnknownKeys {
-				_, _ = fmt.Fprintf(out, "%s  %s  %s\n", pal.Bold("ignored "), key, pal.Paint(gotermstyle.CodeYellow, "prs "+version+" does not read it"))
-			}
-			switch cfg.ReposFrom {
-			case config.FromOwners:
-				_, _ = fmt.Fprintf(out, "%s  %s  from %s\n", pal.Bold("owners  "), strings.Join(cfg.Owners, ", "), cfg.ReposFrom)
-			case config.FromViewer:
-				where, err := config.DefaultRegistry()
-				if err != nil {
-					return err
-				}
-				_, _ = fmt.Fprintf(out, "%s  your own on GitHub, because no registry is at %s and the config names no owners\n",
-					pal.Bold("repos   "), where)
-			default:
-				registry := cfg.Registry
-				if _, err := os.Stat(registry); err != nil {
-					registry += pal.Paint(gotermstyle.CodeRed, "  not there")
-				}
-				_, _ = fmt.Fprintf(out, "%s  %s  from %s\n", pal.Bold("registry"), registry, cfg.ReposFrom)
-			}
-			_, _ = fmt.Fprintf(out, "%s  open every %d seconds  from %s\n", pal.Bold("refresh "), int(cfg.RefreshEvery.Seconds()), cfg.RefreshFrom)
-			_, _ = fmt.Fprintf(out, "%s  closed and the summary's history every %d seconds  from %s\n", pal.Bold("        "), int(cfg.ClosedRefreshEvery.Seconds()), cfg.ClosedRefreshFrom)
-			_, _ = fmt.Fprintf(out, "%s  shown whole up to %d changed lines  from %s\n", pal.Bold("diff    "), cfg.DiffSectionMaxLines, cfg.DiffSectionFrom)
-			kept, err := config.ListingCacheDir()
-			if err != nil {
-				return err
-			}
-			if _, err := os.Stat(kept); err != nil {
-				kept += pal.Paint(gotermstyle.CodeYellow, "  not there until prs tui reads")
-			}
-			_, _ = fmt.Fprintf(out, "%s  %s\n", pal.Bold("cache   "), kept)
-			for _, action := range cfg.WindowActions {
-				state := pal.Paint(gotermstyle.CodeGreen, "offered")
-				if err := board.Refused(action); err != nil {
-					state = pal.Paint(gotermstyle.CodeRed, "refused, "+err.Error())
-				} else if missing := action.Missing(); len(missing) > 0 {
-					state = pal.Paint(gotermstyle.CodeYellow, "not offered, missing "+strings.Join(missing, ", "))
-				}
-				if action.RunsReviewRound {
-					state += ", runs review rounds"
-				}
-				_, _ = fmt.Fprintf(out, "%s  %s  %s\n", pal.Bold(fmt.Sprintf("key %-4s", action.Key)), action.Label, state)
-			}
-			for _, tab := range tuiTabs {
-				if tab.absent == nil {
-					continue
-				}
-				state := pal.Paint(gotermstyle.CodeGreen, "drawn")
-				if why := tab.absent(cfg); why != "" {
-					state = pal.Paint(gotermstyle.CodeYellow, "not drawn, because "+why)
-				}
-				_, _ = fmt.Fprintf(out, "%s  %s  %s\n", pal.Bold("tab     "), tab.name, state)
-			}
-			if recaps := cfg.Recaps; recaps.Named() {
-				_, _ = fmt.Fprintf(out, "%s\n", pal.Bold("recaps  "))
-				for _, command := range []struct {
-					name string
-					argv []string
-				}{{"list", recaps.List}, {"show", recaps.Show}, {"write", recaps.Write}} {
-					if len(command.argv) > 0 {
-						_, _ = fmt.Fprintf(out, "%s  %s\n", pal.Bold(fmt.Sprintf("  %-6s", command.name)), shellWords(command.argv))
-					}
-				}
-			}
-			_, _ = fmt.Fprintf(out, "%s  %s  from %s\n", pal.Bold("worktree"), cfg.WorktreeRoot, cfg.WorktreeRootFrom)
-			for _, fix := range cfg.MergeFixes {
-				state := pal.Paint(gotermstyle.CodeGreen, "offered")
-				if err := board.RefusedFix(fix); err != nil {
-					state = pal.Paint(gotermstyle.CodeRed, "refused, "+err.Error())
-				} else if missing := fix.Missing(); len(missing) > 0 {
-					state = pal.Paint(gotermstyle.CodeYellow, "not offered, missing "+strings.Join(missing, ", "))
-				}
-				_, _ = fmt.Fprintf(out, "%s  %s  for %s  %s\n", pal.Bold(fmt.Sprintf("fix %-4s", fix.Key)), fix.Label, strings.Join(fix.Blockers, ", "), state)
-			}
-			return nil
-		},
-	})
+	cmd.AddCommand(configShowCommand())
 	return cmd
 }
 
