@@ -87,7 +87,7 @@ func TestTheRecapsTabShowsEachWindowsRecapAndWritesOneAfterAskingThenListsAgain(
 	s.withRecaps(t)
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--view", "recaps"}, Env: s.env, Cols: 200, Rows: 40})
 	term.WaitForPattern(`pull-requests\W+summary\W+recaps`)
-	term.WaitFor("RECAPS · 2")
+	term.WaitForPattern(headed("RECAPS", 2))
 	term.WaitFor("The sixth went quietly.")
 	term.Press("j")
 	term.WaitFor("Week forty-five landed the tab.")
@@ -102,7 +102,7 @@ func TestTheRecapsTabShowsEachWindowsRecapAndWritesOneAfterAskingThenListsAgain(
 	term.Press("enter")
 	term.WaitFor("writing the recap of day 2026-11-07")
 	term.WaitFor("wrote the recap of day 2026-11-07")
-	term.WaitFor("RECAPS · 3")
+	term.WaitForPattern(headed("RECAPS", 3))
 	term.Press("g")
 	term.WaitFor("Written on demand.")
 	if n := s.recordedRuns(t, "list"); n < 2 {

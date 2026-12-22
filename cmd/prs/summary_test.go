@@ -140,7 +140,7 @@ func TestTheSummaryTabCountsEachWindowChartsItAndPaintsFromItsCacheOnTheNextStar
 	for _, pattern := range []string{
 		`merged\s+4\s+3\s+1`, `closed unmerged\s+2\s+2\s+0`, `open now\s+4\s+3\s+1`,
 		`median to merge\s+14\.0h\s+24\.0h\s+4\.0h`, `reviewed by a round\s+50%\s+67%\s+0%`,
-		`acme/widget\s+3\s+3\s+0`, "MERGED PER DAY", "OPEN  4 now", "TIME TO MERGE  median 14.0h", "MERGES BY REPO · 2",
+		`acme/widget\s+3\s+3\s+0`, "MERGED PER DAY", "OPEN  4 now", "TIME TO MERGE  median 14.0h", headed("MERGES BY REPO", 2),
 	} {
 		term.WaitForPattern(pattern)
 	}

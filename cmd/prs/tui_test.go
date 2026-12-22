@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -399,6 +400,12 @@ func underRow(title, below string) string {
 	return regexp.QuoteMeta(title) + `[^\n]*\n[^\n]*` + regexp.QuoteMeta(below)
 }
 
+// headed matches a group's header: the title, then how many rows it counts. gotermboard draws
+// what sits between them, so any space or punctuation on the one line does.
+func headed(title string, count int) string {
+	return regexp.QuoteMeta(title) + `[^\w\n]+` + strconv.Itoa(count) + `\b`
+}
+
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -779,12 +786,13 @@ func TestTheBoardReadsEachStateInWordsShowsTheDocumentWithTheListAndRunsAKeyTheC
 	s.env["NO_COLOR"] = "1"
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--since", "2026-11-01"}, Env: s.env, Cols: 378, Rows: 91})
 	for _, words := range []string{
-		"people · 3", "bots · 1", "recently closed · 2", "checks passing", "checks failing", "checks not run",
+		"checks passing", "checks failing", "checks not run",
 		"review required", "review 2 posted", "bot acme-automation",
 	} {
 		term.WaitFor(words)
 	}
 	for _, pattern := range []string{
+		headed("people", 3), headed("bots", 1), headed("recently closed", 2),
 		"behind .*Cache the widget lookups", "draft .*Tidy the gadget", "conflicts .*Count cache hits",
 		"merged .*Log the widget misses", "closed .*Bump the gadget's linter",
 	} {
@@ -804,7 +812,7 @@ func TestTheBoardReadsEachStateInWordsShowsTheDocumentWithTheListAndRunsAKeyTheC
 	term.WaitFor("It is closed, so its review, checks, files and comments are not read")
 	term.Press("[", "enter")
 	term.WaitGone("Log the widget misses")
-	term.WaitFor("recently closed · 2")
+	term.WaitForPattern(headed("recently closed", 2))
 	// The Reader takes the whole screen, so the table's column titles leave it and #12's
 	// document stays.
 	term.Press("g", "j", "j", "enter")
@@ -983,7 +991,7 @@ func TestTheDiffSectionShowsASmallDiffWholeAndNamesALargeOnesSize(t *testing.T) 
 	// Its listing reads conflicts, and its own read ready, so m asks to merge it.
 	s.github.readsAs(13, "CLEAN")
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui"}, Env: s.env, Cols: 360, Rows: 40})
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 	term.WaitFor(" #5")
 
 	// The people's rows run ledger #4, widget #12 and gadget #5, oldest first, under their
@@ -1039,8 +1047,8 @@ func TestEveryKeyThatActsLeavesPrsOnTheListAndAMergedRowMovesToRecentlyClosedAtO
 	s.github.readsAs(12, "CLEAN")
 	s.github.readsAs(13, "CLEAN")
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--since", "2026-11-01"}, Env: s.env, Cols: 140, Rows: 30})
-	term.WaitFor("people · 3")
-	term.WaitFor("recently closed · 2")
+	term.WaitForPattern(headed("people", 3))
+	term.WaitForPattern(headed("recently closed", 2))
 
 	// The people's rows run ledger #4, widget #12 and gadget #5, oldest first, under their
 	// header, and widget #13 sits under the bots'.
@@ -1057,7 +1065,7 @@ func TestEveryKeyThatActsLeavesPrsOnTheListAndAMergedRowMovesToRecentlyClosedAtO
 	term.Press("m")
 	term.WaitFor("prs will not merge acme/widget #12, because merging acme/widget #12 is still under way")
 	term.WaitFor("merged acme/widget #12")
-	term.WaitFor("recently closed · 3")
+	term.WaitForPattern(headed("recently closed", 3))
 	term.WaitForPattern("merged .*Cache the widget lookups")
 	if recorded, _ := os.ReadFile(s.recorded); strings.Count(string(recorded), "pr\nmerge\n12\n") != 1 {
 		t.Error("m pressed while a merge is under way should not send a second merge")
@@ -1131,7 +1139,7 @@ func TestARefusedMergeOpensTheFixMenuOnItsConflictsWhichMergeTheBaseInAWorktreeA
 	s := newStandIn(t)
 	s.github.readsAs(13, "CLEAN")
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui"}, Env: s.env, Cols: 140, Rows: 40})
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 
 	term.Press("g", "j", "j", "j", "j", "j", "m")
 	term.WaitFor("merge acme/widget #13 — Count cache hits? [Y/n]")
@@ -1213,7 +1221,7 @@ func TestTheFixMenuUpdatesABranchReadiesADraftAndReadsOrRerunsFailingChecks(t *t
 	s.github.readsAs(13, "UNSTABLE")
 	s.github.failsIn(13, "2401")
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui"}, Env: s.env, Cols: 140, Rows: 40})
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 
 	term.Press("g", "j", "j", "m")
 	term.WaitFor("Its branch is behind main")
@@ -1298,8 +1306,8 @@ func TestOneQuestionMergesEveryMarkedGreenPullRequestInTurnEachAfterItsOwnRead(t
 	s.github.answer(botQueue(t))
 	s.github.readsAs(22, "BEHIND")
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--since", "2026-11-01"}, Env: s.env, Cols: 160, Rows: 40})
-	term.WaitFor("bots · 5")
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("bots", 5))
+	term.WaitForPattern(headed("people", 3))
 
 	// ] jumps from the people's header to the bots'.
 	term.Press("g", "]", "j", "space")
@@ -1371,7 +1379,7 @@ func TestTuiOpensOnTheNamedPullRequestWithItsDocumentAndQExits0(t *testing.T) {
 	}
 
 	term = tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--pr", "acme/widget#12"}, Env: s.env, Cols: 140, Rows: 40})
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 	term.WaitFor("Caches the widget lookups for a minute.")
 	// With no side panel, a document running past the screen reads full screen, so the table's
 	// column titles leave it, and ] brings each heading to the top.
@@ -1390,10 +1398,10 @@ func TestTuiOpensOnTheNamedPullRequestWithItsDocumentAndQExits0(t *testing.T) {
 	}
 
 	term = tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--pr", "https://github.com/acme/widget/pull/7"}, Env: s.env, Cols: 140, Rows: 30})
-	term.WaitFor("merged · 1")
+	term.WaitForPattern(headed("merged", 1))
 	term.WaitFor("Pins the schema the widget reads, so a newer one fails loudly.")
 	term.Press("space")
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 	term.Press("m")
 	term.WaitFor("prs will not merge acme/widget #7, because it is merged already")
 	term.Press("q")
@@ -1513,7 +1521,7 @@ func TestTheBoardDrawsTheLastListingOfTheSameReposAtOnceThenRereadsOnItsTimerAnd
 	s.refreshEvery(t, 1)
 	program := tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui"}, Env: s.env, Cols: 140, Rows: 30}
 	term := tuidrive.Start(t, program)
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 	term.WaitFor(" #13")
 	// The rows run ledger #4, widget #12 and gadget #5 under the people's header, then widget
 	// #13 under the bots'.
@@ -1523,15 +1531,15 @@ func TestTheBoardDrawsTheLastListingOfTheSameReposAtOnceThenRereadsOnItsTimerAnd
 	// the cursor leaves it.
 	term.Press("x", "y", "enter")
 	term.WaitFor("closed acme/widget #12")
-	term.WaitFor("people · 2")
+	term.WaitForPattern(headed("people", 2))
 	term.Press("k")
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 	term.Press("g", "j", "j")
 	s.github.answer(widget12Merged(t))
 	term.WaitForPattern("merged .*Cache the widget lookups")
-	term.WaitFor("people · 3")
+	term.WaitForPattern(headed("people", 3))
 	term.Press("j")
-	term.WaitFor("people · 2")
+	term.WaitForPattern(headed("people", 2))
 	term.Press("j", "j")
 	s.github.answer(opened)
 	term.WaitFor("Expire the widget cache")
