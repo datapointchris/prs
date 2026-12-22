@@ -569,6 +569,20 @@ func (s *standIn) diffed(t *testing.T, revisions string) bool {
 	return strings.Contains(string(sourced), revisions)
 }
 
+// handedThreads is the threads file nvim was handed, decoded, and its text for a failure to show.
+func (s standIn) handedThreads(t *testing.T) (gotermboard.NvimDiffThreads, string) {
+	t.Helper()
+	raw, err := os.ReadFile(s.handed + ".threads.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var threads gotermboard.NvimDiffThreads
+	if err := json.Unmarshal(raw, &threads); err != nil {
+		t.Fatalf("the threads file is not JSON: %v\n%s", err, raw)
+	}
+	return threads, string(raw)
+}
+
 // ran says whether the stand-ins recorded lines in this order, one argument a line.
 func (s standIn) ran(t *testing.T, lines ...string) bool {
 	t.Helper()
@@ -920,14 +934,12 @@ func TestARowCountsTheCommitsSinceItsReviewAndIDiffsOnlyThoseOrTheWholeDiffWithW
 		t.Error("i should fetch the head as d does, find the reviewed commit on it, and diff from that commit to the head")
 	}
 	// The diff's left side is the reviewed commit's copy, where a LEFT thread's line does not count.
-	threads, _ := os.ReadFile(s.handed + ".threads.json")
-	for _, want := range []string{`"diff": "since_review"`, `"base": "` + reviewed + `"`, `"side": "RIGHT"`, `"threads_left_out": 1`} {
-		if !strings.Contains(string(threads), want) {
-			t.Errorf("the threads file should hold %s:\n%s", want, threads)
-		}
+	handed, raw := s.handedThreads(t)
+	if handed.Diff != gotermboard.NvimDiffSinceReview || handed.Base != reviewed || handed.ThreadsLeftOut != 1 {
+		t.Errorf("the threads file should name the diff since the reviewed commit and count one thread left out:\n%s", raw)
 	}
-	if strings.Contains(string(threads), `"side": "LEFT"`) {
-		t.Errorf("the threads file should leave the LEFT thread out:\n%s", threads)
+	if len(handed.Threads) == 0 || slices.ContainsFunc(handed.Threads, func(thread gotermboard.NvimDiffThread) bool { return thread.Side != "RIGHT" }) {
+		t.Errorf("the threads file should hold the RIGHT threads and leave the LEFT one out:\n%s", raw)
 	}
 
 	// Nothing on #5's row says its detail landed, so its document beside the list does.
@@ -1073,13 +1085,14 @@ func TestEveryKeyThatActsLeavesPrsOnTheListAndAMergedRowMovesToRecentlyClosedAtO
 	if !strings.HasPrefix(string(document), "# Count cache hits\n\n") || !strings.Contains(string(document), "Counts the hits the cache in #12 takes.") {
 		t.Errorf("nvim should be handed the title over the pull request's document:\n%s", document)
 	}
-	threads, _ := os.ReadFile(s.handed + ".threads.json")
-	if err := schemaFrom(t, "nvim-diff-threads.schema.json", bytes.NewReader(gotermboard.NvimDiffThreadsSchema)).Validate(decoded(t, string(threads))); err != nil {
-		t.Errorf("the threads file breaks gotermboard's nvim-diff-threads.schema.json: %v\n%s", err, threads)
+	handed, raw := s.handedThreads(t)
+	if err := schemaFrom(t, "nvim-diff-threads.schema.json", bytes.NewReader(gotermboard.NvimDiffThreadsSchema)).Validate(decoded(t, raw)); err != nil {
+		t.Errorf("the threads file breaks gotermboard's nvim-diff-threads.schema.json: %v\n%s", err, raw)
 	}
-	if !strings.Contains(string(threads), `"base": "origin/add-cache"`) || !strings.Contains(string(threads), `"line": 14,
-      "side": "RIGHT"`) {
-		t.Errorf("the threads file should name the diff's base and each thread's line and side:\n%s", threads)
+	if handed.Base != "origin/add-cache" || !slices.ContainsFunc(handed.Threads, func(thread gotermboard.NvimDiffThread) bool {
+		return thread.Line != nil && *thread.Line == 14 && thread.Side == "RIGHT"
+	}) {
+		t.Errorf("the threads file should name the diff's base and each thread's line and side:\n%s", raw)
 	}
 	// A program split into the window reads the pull request off its name.
 	if !s.ran(t, "rename-window", "-t", "%1", "diff widget #13") || !s.ran(t, "rename-window", "-t", "%1", "prs") {
