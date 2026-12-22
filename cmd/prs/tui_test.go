@@ -733,8 +733,8 @@ func decodedFrom(t *testing.T, r io.Reader) any {
 	return value
 }
 
-// The schema is what a program reading --json is pointed at, so the rows must fit it. A
-// provider that cannot be read must say so on the table's first line without taking the
+// The schema is what a program reading --json is pointed at, so the rows must fit theirs, and
+// the settings that chose the repos must fit the config's. A provider that cannot be read must say so on the table's first line without taking the
 // other provider's rows with it.
 func TestListPrintsRowsTheSchemaHoldsAndNamesAProviderItCouldNotRead(t *testing.T) {
 	t.Parallel()
@@ -748,6 +748,13 @@ func TestListPrintsRowsTheSchemaHoldsAndNamesAProviderItCouldNotRead(t *testing.
 	}
 	if !strings.Contains(out, `"merge_state_status": "BEHIND"`) || !strings.Contains(out, `"merge_state_status": null`) {
 		t.Errorf("want GitHub's merge state on its rows and null on bbkt's:\n%s", out)
+	}
+	out, said, code = s.run(t, "config", "show", "--json")
+	if code != 0 {
+		t.Fatalf("prs config show --json exited %d: %s", code, said)
+	}
+	if err := schemaIn(t, "config.schema.json").Validate(decoded(t, out)); err != nil {
+		t.Errorf("prs config show --json breaks config.schema.json: %v\n%s", err, out)
 	}
 
 	s.env["GH_TOKEN"] = ""
