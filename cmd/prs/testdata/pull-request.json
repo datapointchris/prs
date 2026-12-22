@@ -90,7 +90,7 @@
             {
               "commit": {
                 "oid": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a291807",
-                "messageHeadline": "feat: cache the widget lookups",
+                "message": "feat: cache the widget lookups",
                 "committedDate": "2026-11-01T08:55:00Z",
                 "author": { "name": "Octo Cat", "user": { "login": "octo" } }
               }
@@ -98,7 +98,7 @@
             {
               "commit": {
                 "oid": "4f9c2a1d8e7b6c5a4f3e2d1c0b9a8f7e6d5c4b3a",
-                "messageHeadline": "fix: expire on the monotonic clock",
+                "message": "fix: expire on the monotonic clock",
                 "committedDate": "2026-11-02T10:10:00Z",
                 "author": { "name": "Octo Cat", "user": null }
               }

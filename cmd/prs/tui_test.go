@@ -248,7 +248,7 @@ func withPushesOf(pr map[string]any, number int) {
 		history := pr["history"].(map[string]any)
 		nodes := history["nodes"].([]any)
 		pushed := map[string]any{"commit": map[string]any{
-			"oid": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "messageHeadline": "fix: drop the expired entries",
+			"oid": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00", "message": "fix: drop the expired entries",
 			"committedDate": "2026-11-02T11:00:00Z", "author": map[string]any{"name": "Octo Cat", "user": nil},
 		}}
 		history["nodes"], history["totalCount"] = []any{nodes[0], pushed, nodes[1]}, 3

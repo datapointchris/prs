@@ -33,7 +33,7 @@ query($owner: String!, $name: String!, $number: Int!) {
       files(first: 20) { totalCount nodes { path additions deletions changeType } }
       history: commits(last: 100) {
         totalCount
-        nodes { commit { oid messageHeadline committedDate author { name user { login } } } }
+        nodes { commit { oid message committedDate author { name user { login } } } }
       }
       head: commits(last: 1) {
         nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
@@ -126,10 +126,12 @@ type githubDetailNode struct {
 		TotalCount int `json:"totalCount"`
 		Nodes      []struct {
 			Commit struct {
-				OID             string    `json:"oid"`
-				MessageHeadline string    `json:"messageHeadline"`
-				CommittedDate   time.Time `json:"committedDate"`
-				Author          struct {
+				OID string `json:"oid"`
+				// GitHub's messageHeadline cuts a subject at about 70 characters, so the
+				// headline is read off the whole message.
+				Message       string    `json:"message"`
+				CommittedDate time.Time `json:"committedDate"`
+				Author        struct {
 					Name string       `json:"name"`
 					User *githubActor `json:"user"`
 				} `json:"author"`
@@ -251,7 +253,8 @@ func githubDetail(node githubDetailNode) Detail {
 		if author == "" {
 			author = commit.Author.Name
 		}
-		detail.Commits = append(detail.Commits, Commit{OID: commit.OID, Headline: commit.MessageHeadline, Author: author, CommittedAt: commit.CommittedDate})
+		headline, _, _ := strings.Cut(commit.Message, "\n")
+		detail.Commits = append(detail.Commits, Commit{OID: commit.OID, Headline: headline, Author: author, CommittedAt: commit.CommittedDate})
 	}
 	if len(node.Head.Nodes) > 0 && node.Head.Nodes[0].Commit.StatusCheckRollup != nil {
 		for _, check := range node.Head.Nodes[0].Commit.StatusCheckRollup.Contexts.Nodes {

@@ -55,7 +55,7 @@
             {
               "commit": {
                 "oid": "7e6d5c4b3a2918071f0e9d8c7b6a5f4e3d2c1b0a",
-                "messageHeadline": "fix: pin the widget schema",
+                "message": "fix: pin the widget schema",
                 "committedDate": "2026-10-20T08:55:00Z",
                 "author": { "name": "Octo Cat", "user": { "login": "octo" } }
               }
