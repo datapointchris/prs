@@ -49,15 +49,31 @@ type Summary struct {
 	window  pullrequests.Since
 	until   time.Time
 	loaded  keptHistory
+
+	// counted is the last count's numbers, and countedFrom its inputs. Only Numbers reads
+	// them, on the goroutine that draws.
+	counted     summary.Numbers
+	countedFrom countInputs
 }
 
 // keptHistory is the pull requests the store holds merged or closed since from, and how far
-// the store reaches.
+// the store reaches. load numbers each load from 1.
 type keptHistory struct {
 	closed   []pullrequests.HistoryRecord
 	from     time.Time
 	coverage summary.Coverage
 	covered  bool
+	load     int
+}
+
+// countInputs is every input of a count: the window and its --until, the loaded history,
+// when each open listing was read, and the minute, which moves the window's ends.
+type countInputs struct {
+	window pullrequests.Since
+	until  time.Time
+	load   int
+	listed string
+	minute time.Time
 }
 
 // closedBeforeWindow is how far back of the window's start a load reads. GitHub's open search
@@ -138,7 +154,7 @@ func (s *Summary) loadHeld(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loaded = keptHistory{closed: closed, from: from, coverage: coverage, covered: covered}
+	s.loaded = keptHistory{closed: closed, from: from, coverage: coverage, covered: covered, load: s.loaded.load + 1}
 	return nil
 }
 
@@ -161,13 +177,18 @@ func (s *Summary) CountUntil(until time.Time) {
 	s.until = until
 }
 
-func (s *Summary) countsTo(now time.Time) time.Time {
+// countsUntil is the instant CountUntil named, and zero where the tab counts up to now.
+func (s *Summary) countsUntil() time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.until.IsZero() {
-		return now
-	}
 	return s.until
+}
+
+func (s *Summary) countsTo(now time.Time) time.Time {
+	if until := s.countsUntil(); !until.IsZero() {
+		return until
+	}
+	return now
 }
 
 // kept is the history the counts come from: the last good load, and none where GitHub hosts
@@ -263,12 +284,28 @@ func (s *Summary) open() []pullrequests.PullRequest {
 	return open
 }
 
-// Numbers is the counts for the tab's window at now.
+// Numbers is the counts for the tab's window at now. The tab draws on every tick and a count
+// reads every loaded record, so it counts again only where one of the count's inputs moved.
+// Until then the window's ends are those of the last count, under a minute old.
 func (s *Summary) Numbers(now time.Time) summary.Numbers {
-	until := s.countsTo(now)
-	window := s.Window()
-	return summary.Count(summary.Window{Name: window.String(), Since: window.From(now), Until: until},
-		s.kept().closed, s.open(), time.Local)
+	kept, window := s.kept(), s.Window()
+	// The inputs are read ahead of the listings, so a read landing between the two counts again.
+	from := countInputs{window: window, until: s.countsUntil(), load: kept.load, listed: s.openReadAt(), minute: now.Truncate(time.Minute)}
+	if s.countedFrom != from {
+		s.counted = summary.Count(summary.Window{Name: window.String(), Since: window.From(now), Until: s.countsTo(now)},
+			kept.closed, s.open(), time.Local)
+		s.countedFrom = from
+	}
+	return s.counted
+}
+
+// openReadAt is when each of the board's open listings was read, in the sources' order.
+func (s *Summary) openReadAt() string {
+	var at strings.Builder
+	for _, source := range s.board.sources {
+		at.WriteString(s.board.statusOf(source).ReadAt.Format(time.RFC3339Nano) + " ")
+	}
+	return at.String()
 }
 
 // Notes say what the counts leave out: a window older than the store reaches, merged and
@@ -386,7 +423,7 @@ var summaryColumns = []gotermboard.Column{{Title: ""}, {Title: "ALL", Right: tru
 // Frame is gotermboard.Board's: the strip, the charts, then the counts and each repo's merges.
 func (s *Summary) Frame(now time.Time, _ string) gotermboard.Frame {
 	n := s.Numbers(now)
-	end := endText(n.Until, now)
+	end := endText(s.countsTo(now), now)
 	return gotermboard.Frame{
 		Strip:   s.StripAt(now),
 		Charts:  func(width, height int) []gotermboard.Line { return summaryCharts(n, end, width, height) },
@@ -404,7 +441,7 @@ func (s *Summary) Table(now time.Time) []gotermboard.Line {
 	for i, column := range summaryColumns {
 		header[i] = gotermboard.C(column.Title, gotermboard.Bold)
 	}
-	for _, group := range []gotermboard.Group{countsGroup(n, endText(n.Until, now)), reposGroup(n)} {
+	for _, group := range []gotermboard.Group{countsGroup(n, endText(s.countsTo(now), now)), reposGroup(n)} {
 		title := append(gotermboard.Line{}, group.Title...)
 		if group.Counted {
 			title = append(title, gotermboard.C(fmt.Sprintf(" · %d", group.Count), ""))
