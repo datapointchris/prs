@@ -53,6 +53,11 @@ type Board struct {
 	shown      map[string]pullrequests.PullRequest
 	drawnIn    map[string]section
 	drawnOrder []string
+	// groupsDrawn is the last frame's groups, groupsFrom their inputs, and revision the number
+	// gotermboard knows them by, which moves with the inputs.
+	groupsDrawn []gotermboard.Group
+	groupsFrom  groupInputs
+	revision    uint64
 	// marked is each open pull request space marked for m to merge in one batch, by key, and
 	// refused each one space would not mark since the last batch, which its question names.
 	marked  map[string]bool
@@ -395,6 +400,10 @@ func (b *Board) failed() bool {
 // Frame is gotermboard.Board's: the people's open pull requests, then the bots', then those
 // merged or closed within the window, each a group whose header counts it and folds it. The
 // merged or closed pull request the board opened on sits in a group of its own above them.
+//
+// The model asks for a frame on every tick, and most find nothing moved. Such a frame carries
+// the last one's groups under its revision, so neither the board nor the model lays them out
+// again.
 func (b *Board) Frame(now time.Time, _ string) gotermboard.Frame {
 	var extra []pullrequests.PullRequest
 	if named, ok := b.named(); ok {
@@ -403,6 +412,67 @@ func (b *Board) Frame(now time.Time, _ string) gotermboard.Frame {
 	prs := b.records(now, extra...)
 	parents := stackParents(prs)
 	rows := ordered(b.hold(placedBy(prs)))
+	// The inputs are read ahead of the rows, so a read landing between the two draws them again.
+	if from := b.groupInputsOf(rows, parents, now); b.revision == 0 || !from.equal(b.groupsFrom) {
+		b.groupsDrawn, b.groupsFrom = b.drawGroups(rows, parents, now), from
+		b.revision++
+	}
+	maps.DeleteFunc(b.diffed, func(key, _ string) bool { return !b.listed(key) })
+	maps.DeleteFunc(b.documents, func(key string, _ documentMemo) bool { return !b.listed(key) })
+	maps.DeleteFunc(b.marked, func(key string, _ bool) bool { return !b.listedOpen(key) })
+	maps.DeleteFunc(b.refused, func(key string, _ bool) bool { return !b.listedOpen(key) })
+	maps.DeleteFunc(b.rounds, func(key string, _ roundsMemo) bool { return !b.listed(key) })
+	return gotermboard.Frame{
+		Strip:    b.StripAt(now),
+		Columns:  headers(boardColumns),
+		Groups:   b.groupsDrawn,
+		StartAt:  b.startAt(),
+		Revision: b.revision,
+	}
+}
+
+// groupInputs is every input the groups and their rows' documents are drawn from. Anything
+// new that a row, a group or a document reads belongs here, or in documentFrom, because a
+// frame whose inputs all match keeps the rows it drew.
+type groupInputs struct {
+	// empty is the reason there are no open pull requests, which differs while the first read
+	// is awaited, when recently closed waits too.
+	empty string
+	rows  []rowInputs
+}
+
+// rowInputs is every input of one row and its document. The age is its cell, because its text
+// moves with the clock, and so do the round's state and the document's minute.
+type rowInputs struct {
+	document documentFrom
+	in       section
+	state    rowState
+	parent   int
+	marked   bool
+	age      gotermboard.Cell
+	round    roundState
+	fixing   gotermboard.Cell
+}
+
+func (from groupInputs) equal(other groupInputs) bool {
+	return from.empty == other.empty && slices.Equal(from.rows, other.rows)
+}
+
+// groupInputsOf is the inputs of rows, in the order they draw, at now.
+func (b *Board) groupInputsOf(rows []placed, parents map[[2]string]int, now time.Time) groupInputs {
+	from := groupInputs{empty: b.emptyReason(), rows: make([]rowInputs, len(rows))}
+	for i, p := range rows {
+		state := b.stateOf(p.pr)
+		from.rows[i] = rowInputs{
+			document: b.documentFromOf(p.pr, now), in: p.in, state: state, parent: parentOf(p.pr, parents),
+			marked: b.marked[p.pr.Key()], age: ageCell(p.pr, state, now), round: b.reviewOf(p.pr, now).state, fixing: b.fixingCell(p.pr),
+		}
+	}
+	return from
+}
+
+// drawGroups draws rows into their groups, and records each as shown.
+func (b *Board) drawGroups(rows []placed, parents map[[2]string]int, now time.Time) []gotermboard.Group {
 	clear(b.shown)
 	clear(b.drawnIn)
 	b.drawnOrder = b.drawnOrder[:0]
@@ -411,18 +481,7 @@ func (b *Board) Frame(now time.Time, _ string) gotermboard.Frame {
 		groups = append(groups, b.apart(rows[at].pr, parents, now))
 		rows = slices.Delete(rows, at, at+1)
 	}
-	groups = append(groups, b.groups(rows, parents, now)...)
-	maps.DeleteFunc(b.diffed, func(key, _ string) bool { return !b.listed(key) })
-	maps.DeleteFunc(b.documents, func(key string, _ documentMemo) bool { return !b.listed(key) })
-	maps.DeleteFunc(b.marked, func(key string, _ bool) bool { return !b.listedOpen(key) })
-	maps.DeleteFunc(b.refused, func(key string, _ bool) bool { return !b.listedOpen(key) })
-	maps.DeleteFunc(b.rounds, func(key string, _ roundsMemo) bool { return !b.listed(key) })
-	return gotermboard.Frame{
-		Strip:   b.StripAt(now),
-		Columns: headers(boardColumns),
-		Groups:  groups,
-		StartAt: b.startAt(),
-	}
+	return append(groups, b.groups(rows, parents, now)...)
 }
 
 // listed says the last frame holds the pull request keyed key.

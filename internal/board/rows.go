@@ -550,9 +550,9 @@ func (b *Board) document(pr pullrequests.PullRequest) gotermboard.Document {
 	}
 }
 
-// documentMemo is a pull request's MarkdownDocument and what it was built from. The panel
-// draws it on every frame, and building it parses every body and comment, so it is built
-// again only when one of those moves. The renderer keeps what it laid out the same way.
+// documentMemo is a pull request's MarkdownDocument and what it was built from. The panel can
+// draw it many times, and building it parses every body and comment, so it is built again
+// only when one of those moves. The renderer keeps what it laid out the same way.
 type documentMemo struct {
 	from     documentFrom
 	markdown string
@@ -572,29 +572,41 @@ type documentFrom struct {
 	minute        time.Time
 }
 
-// diffFrom is what of a DiffState moves the document: a new read, or a read starting,
-// failing or found impossible.
+// diffFrom is what of a DiffState moves the document: a new read, a read starting, failing or
+// found impossible, or its repo's checkout coming or going.
 type diffFrom struct {
-	readAt        time.Time
-	held, reading bool
-	fault, cannot string
+	readAt                 time.Time
+	held, reading          bool
+	fault, cannot          string
+	inCheckout, checkedOut bool
+}
+
+// documentFromOf is the inputs of the pull request's MarkdownDocument at now.
+func (b *Board) documentFromOf(pr pullrequests.PullRequest, now time.Time) documentFrom {
+	diff := b.diffOf(pr)
+	from := documentFrom{
+		pr: pr, minute: now.Truncate(time.Minute), roundWindow: b.roundWindowOf(pr),
+		diff: diffFrom{
+			readAt: diff.Diff.ReadAt, held: diff.Held, reading: diff.Reading, fault: diff.Fault, cannot: diff.Cannot,
+			inCheckout: diff.InCheckout, checkedOut: diff.CheckedOut,
+		},
+	}
+	if detail := b.detailOf(pr); detail != nil {
+		from.readsDetail, from.readAt, from.held, from.reading, from.fault = true, detail.Detail.ReadAt, detail.Held, detail.Reading, detail.Fault
+	}
+	return from
 }
 
 // markdownOf is the pull request's MarkdownDocument at now, built again only where its
-// inputs moved since the last frame drew it.
+// inputs moved since the last frame drew it. The inputs are read first, so a read landing
+// between the two builds it again.
 func (b *Board) markdownOf(pr pullrequests.PullRequest, now time.Time) string {
-	detail, diff, window := b.detailOf(pr), b.diffOf(pr), b.roundWindowOf(pr)
-	from := documentFrom{
-		pr: pr, minute: now.Truncate(time.Minute), roundWindow: window,
-		diff: diffFrom{readAt: diff.Diff.ReadAt, held: diff.Held, reading: diff.Reading, fault: diff.Fault, cannot: diff.Cannot},
-	}
-	if detail != nil {
-		from.readsDetail, from.readAt, from.held, from.reading, from.fault = true, detail.Detail.ReadAt, detail.Held, detail.Reading, detail.Fault
-	}
+	from := b.documentFromOf(pr, now)
 	if memo, ok := b.documents[pr.Key()]; ok && memo.from == from {
 		return memo.markdown
 	}
-	markdown := MarkdownDocument(pr, detail, &diff, window, now)
+	diff := b.diffOf(pr)
+	markdown := MarkdownDocument(pr, b.detailOf(pr), &diff, from.roundWindow, now)
 	b.documents[pr.Key()] = documentMemo{from: from, markdown: markdown}
 	return markdown
 }

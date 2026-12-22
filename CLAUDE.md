@@ -302,8 +302,12 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   all three. The Reader's `[` and `]` land on each heading, so text written under a section
   goes through gotermboard's `markdown.NestHeadings`, which keeps its own headings inside
   that section.
-- **The panel calls a row's `Document` on every frame**, so `markdownOf` keeps each pull
-  request's markdown until its row, its detail state or the minute moves.
+- **A frame carrying the last one's `Revision` keeps the rows and documents already laid
+  out**, so `Board.Frame` moves it only when `groupInputs` differs from the last frame's.
+  Anything new that a row, a group or a document reads joins `rowInputs` or `documentFrom`.
+  One left out stays stale on screen until another input moves.
+- **The panel calls a row's `Document` when it draws one**, so `markdownOf` keeps each pull
+  request's markdown until something in `documentFrom` moves.
 - **A row's `ReaderTitle` is its pull request's title**, because the table's enter would
   otherwise title the Reader with the row's first cells, which here are its state words.
 - **`Board.Look` is gotermboard's `LookBoard`**: a margin, the columns spread across the
