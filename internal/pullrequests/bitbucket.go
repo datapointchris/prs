@@ -72,7 +72,7 @@ func ReadBitbucket(ctx context.Context, scope Scope, last Listing) (Listing, err
 			lastFault = fault
 			listing.Notes = append(listing.Notes, fault+", so its rows are from the last read")
 			for _, pr := range last.PullRequests {
-				if pr.Slug == repo.Slug {
+				if SlugKey(pr.Slug) == SlugKey(repo.Slug) {
 					listing.PullRequests = append(listing.PullRequests, pr)
 				}
 			}
@@ -91,7 +91,7 @@ func ReadBitbucket(ctx context.Context, scope Scope, last Listing) (Listing, err
 
 // readBitbucketReference is Provider.ReadOne for Bitbucket. --repo names the repo, so bbkt
 // reads one whose repo is not checked out here too. The slug is the one bbkt answers with,
-// so a slug typed in another case keys the same row the listing does.
+// so a slug typed in another case shows in the case the host gives it.
 func readBitbucketReference(ctx context.Context, ref Reference) (PullRequest, *Detail, error) {
 	if _, err := exec.LookPath("bbkt"); err != nil {
 		return PullRequest{}, nil, errors.New("bbkt is not installed, and prs reads Bitbucket through it")

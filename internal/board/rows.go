@@ -238,21 +238,26 @@ func headers(columns []rowColumn) []gotermboard.Column {
 const repoWidth = 20
 
 // stackParents maps a head branch to its open pull request, so one whose base is another's
-// head can name its parent. The key is the repo and the branch together, because branch
-// names recur across repos.
+// head can name its parent.
 func stackParents(prs []pullrequests.PullRequest) map[[2]string]int {
 	parents := map[[2]string]int{}
 	for _, pr := range prs {
 		if pr.Branch != "" && sectionOf(pr) != recentlyClosed {
-			parents[[2]string{pr.Slug, pr.Branch}] = pr.Number
+			parents[repoBranch(pr, pr.Branch)] = pr.Number
 		}
 	}
 	return parents
 }
 
+// repoBranch names a branch by the pull request's repo and the branch together, because branch
+// names recur across repos.
+func repoBranch(pr pullrequests.PullRequest, branch string) [2]string {
+	return [2]string{pullrequests.SlugKey(pr.Slug), branch}
+}
+
 // parentOf is the number of the open pull request this one is stacked on, or 0.
 func parentOf(pr pullrequests.PullRequest, parents map[[2]string]int) int {
-	parent := parents[[2]string{pr.Slug, pr.Base}]
+	parent := parents[repoBranch(pr, pr.Base)]
 	if parent == pr.Number {
 		return 0
 	}

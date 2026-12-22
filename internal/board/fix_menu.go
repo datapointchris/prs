@@ -605,7 +605,7 @@ func writeFailingLog(ctx context.Context, pr pullrequests.PullRequest, provider 
 		}
 		log.Write(out)
 	}
-	owner, name, _ := strings.Cut(strings.ToLower(pr.Slug), "/")
+	owner, name, _ := strings.Cut(pullrequests.SlugKey(pr.Slug), "/")
 	path := filepath.Join(os.TempDir(), fmt.Sprintf("prs-failing-log-%s-%s.%s-%d.txt", pr.Provider, owner, name, pr.Number))
 	if err := os.WriteFile(path, []byte(log.String()), 0o600); err != nil {
 		return "", "", fmt.Errorf("could not keep the failing log of #%d: %w", pr.Number, err)

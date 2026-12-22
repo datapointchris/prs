@@ -54,11 +54,11 @@ type CatchUpWorktree struct {
 
 // CatchUpWorktreeAt is where the fix menu catches the target's head up:
 // <root>/<provider>/<owner>/<name>/pr-<number>-catch-up. Two repositories can share a name,
-// and one owner/name can be on both providers, so all three place it. GitHub and Bitbucket
-// match an owner and a name in any case, so the path takes them in lower case. A tool keeping
+// and one owner/name can be on both providers, so all three place it. The path takes the
+// owner and name from SlugKey, so two spellings of one repo share it. A tool keeping
 // its own worktree of the pull request beside it more likely names it pr-<number>.
 func CatchUpWorktreeAt(root string, t LocalDiff, branch string) CatchUpWorktree {
-	repo := filepath.FromSlash(strings.ToLower(t.Slug))
+	repo := filepath.FromSlash(SlugKey(t.Slug))
 	path := filepath.Join(root, t.Provider, repo, "pr-"+strconv.Itoa(t.Number)+"-catch-up")
 	return CatchUpWorktree{Target: t, Path: path, Branch: branch, root: filepath.Clean(root)}
 }

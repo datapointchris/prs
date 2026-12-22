@@ -592,7 +592,7 @@ func prLine(lead string, pr pullrequests.PullRequest, why string) gotermboard.Li
 }
 
 // batchTally is how far a batch has got: how many it holds, which it merged, each it left with
-// why, and the head branches it merged, by repo and branch as stackParents keys them.
+// why, and the head branches it merged, as repoBranch names them.
 type batchTally struct {
 	of     int
 	merged []string
@@ -657,7 +657,7 @@ func (b *Board) mergeInTurn(m *gotermboard.Model, queue []pullrequests.PullReque
 		if why := mergeBlocker(fresh); why != "" {
 			return errors.New(why)
 		}
-		if mergedHeads[[2]string{pr.Slug, fresh.Base}] {
+		if mergedHeads[repoBranch(pr, fresh.Base)] {
 			return fmt.Errorf("its base %s merged earlier in this batch, so it would land on %s rather than where that went", fresh.Base, fresh.Base)
 		}
 		if head != "" && fresh.HeadOID != nil && *fresh.HeadOID != head {
@@ -668,7 +668,7 @@ func (b *Board) mergeInTurn(m *gotermboard.Model, queue []pullrequests.PullReque
 	w.done = func(m *gotermboard.Model) tea.Cmd {
 		merged(m)
 		tally.merged = append(tally.merged, name)
-		tally.heads[[2]string{pr.Slug, pr.Branch}] = true
+		tally.heads[repoBranch(pr, pr.Branch)] = true
 		return b.mergeInTurn(m, rest, tally)
 	}
 	w.failed = func(m *gotermboard.Model, err error) tea.Cmd { return next(m, err.Error()) }

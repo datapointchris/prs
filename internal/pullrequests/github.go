@@ -109,14 +109,14 @@ type githubConnection struct {
 // the rows it found last time.
 type githubSearch struct {
 	query string
-	// slugs are the repos it names, in lower case, and owner the owner it reads whole.
+	// slugs are the repos it names, each by its SlugKey, and owner the owner it reads whole.
 	slugs []string
 	owner string
 }
 
 // covers says the pull request came from this search's repos.
 func (s githubSearch) covers(pr PullRequest) bool {
-	slug := strings.ToLower(pr.Slug)
+	slug := SlugKey(pr.Slug)
 	if s.owner == "" {
 		return slices.Contains(s.slugs, slug)
 	}

@@ -218,13 +218,14 @@ func Count(window Window, kept []pullrequests.HistoryRecord, open []pullrequests
 		if c.ReviewRound {
 			n.ReviewedByRound.add(bot)
 		}
-		repo := repos[strings.ToLower(c.Slug)]
+		slug := pullrequests.SlugKey(c.Slug)
+		repo := repos[slug]
 		if repo == nil {
 			repo = &RepoMerges{Slug: c.Slug}
-			repos[strings.ToLower(c.Slug)] = repo
+			repos[slug] = repo
 		}
 		repo.Merged.add(bot)
-		repoTimes[strings.ToLower(c.Slug)] = append(repoTimes[strings.ToLower(c.Slug)], seconds)
+		repoTimes[slug] = append(repoTimes[slug], seconds)
 		n.TimeToMerge[bucketOf(took)].Merged.add(bot)
 		if at := periodAt(periods, *c.MergedAt); at >= 0 {
 			n.MergedOver[at].Merged.add(bot)
@@ -242,7 +243,7 @@ func Count(window Window, kept []pullrequests.HistoryRecord, open []pullrequests
 		n.Repos = append(n.Repos, *repo)
 	}
 	slices.SortFunc(n.Repos, func(a, b RepoMerges) int {
-		return cmp.Or(cmp.Compare(b.Merged.All, a.Merged.All), strings.Compare(strings.ToLower(a.Slug), strings.ToLower(b.Slug)))
+		return cmp.Or(cmp.Compare(b.Merged.All, a.Merged.All), strings.Compare(pullrequests.SlugKey(a.Slug), pullrequests.SlugKey(b.Slug)))
 	})
 	for _, at := range openInstants(window) {
 		sample := OpenAt{At: at}

@@ -109,10 +109,15 @@ func (pr PullRequest) IsBot() bool { return pr.Bot != nil && *pr.Bot }
 
 func authorIsBot(typename string) bool { return typename == "Bot" }
 
+// SlugKey is what a repo's owner/name is matched and indexed by. Both hosts match an owner and
+// a name in any case, so two spellings of one repo share a key. A person is shown the slug as
+// its provider or the registry spells it, never the key.
+func SlugKey(slug string) string { return strings.ToLower(slug) }
+
 // Key names a pull request across reads, when its position and every field can change. It
 // carries the provider, because a GitHub repo and a Bitbucket one can share owner/name.
 func (pr PullRequest) Key() string {
-	return pr.Provider + ":" + pr.Slug + "#" + strconv.Itoa(pr.Number)
+	return pr.Provider + ":" + SlugKey(pr.Slug) + "#" + strconv.Itoa(pr.Number)
 }
 
 // Listing is what one provider's read found: its pull requests, and what it could not
@@ -146,7 +151,7 @@ func (s Scope) Empty() bool { return len(s.Repos) == 0 && len(s.Owners) == 0 }
 func (s Scope) Names() (repos, owners []string) {
 	repos, owners = []string{}, []string{}
 	for _, repo := range s.Repos {
-		repos = append(repos, strings.ToLower(repo.Slug))
+		repos = append(repos, SlugKey(repo.Slug))
 	}
 	for _, owner := range s.Owners {
 		owners = append(owners, strings.ToLower(owner))
@@ -298,15 +303,14 @@ func failureLine(said string) string {
 }
 
 // Finish sets each pull request's age and its repo's checkout, and sorts them oldest
-// first, because a backlog is a gauge and age is what it measures. A slug matches in any
-// case, as GitHub matches owners and names.
+// first, because a backlog is a gauge and age is what it measures.
 func Finish(prs []PullRequest, repos []registry.Repo, now time.Time) []PullRequest {
 	paths := make(map[string]string, len(repos))
 	for _, repo := range repos {
-		paths[strings.ToLower(repo.Slug)] = repo.Path
+		paths[SlugKey(repo.Slug)] = repo.Path
 	}
 	for i := range prs {
-		prs[i].Path = paths[strings.ToLower(prs[i].Slug)]
+		prs[i].Path = paths[SlugKey(prs[i].Slug)]
 		if !prs[i].CreatedAt.IsZero() {
 			prs[i].AgeDays = int(now.Sub(prs[i].CreatedAt).Hours() / 24)
 		}

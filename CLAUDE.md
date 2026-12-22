@@ -59,7 +59,8 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   fills its page with repos the registry does not name, and fails outright for a large
   organization. Only `owners` in the config, or no registry at all, reads an owner whole.
 - **A repo is owner/name on both providers.** Two Bitbucket projects can each hold a repo
-  of one name. GitHub matches owners and names in any case, so the checkout join does too.
+  of one name. Both hosts match owners and names in any case, so every comparison or index by
+  slug goes through `pullrequests.SlugKey`, and only what a person reads keeps the spelling.
 - **A repo whose read failed keeps its last rows, and a note says so.** One repo's failure
   must not take the others' rows with it.
 - **`prs tui` draws the last listing before any read returns.** Each read that lands is

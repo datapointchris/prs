@@ -102,7 +102,7 @@ func (r Reference) provider(repos []registry.Repo) (string, error) {
 	}
 	var hosts []string
 	for _, repo := range repos {
-		if strings.EqualFold(repo.Slug, r.Slug) && !slices.Contains(hosts, repo.Provider) {
+		if SlugKey(repo.Slug) == SlugKey(r.Slug) && !slices.Contains(hosts, repo.Provider) {
 			hosts = append(hosts, repo.Provider)
 		}
 	}

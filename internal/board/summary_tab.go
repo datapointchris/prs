@@ -531,7 +531,7 @@ func reposGroup(n summary.Numbers) gotermboard.Group {
 	for _, repo := range n.Repos {
 		median := repo.MedianSecondsToMerge
 		g.Rows = append(g.Rows, gotermboard.Row{
-			Key:   "repos/" + strings.ToLower(repo.Slug),
+			Key:   "repos/" + pullrequests.SlugKey(repo.Slug),
 			Cells: []gotermboard.Cell{gotermboard.C(repo.Slug, ""), countCell(repo.Merged.All), countCell(repo.Merged.People), countCell(repo.Merged.Bots)},
 			Detail: []gotermboard.Cell{gotermboard.C(fmt.Sprintf("%s merged %d within the window, %d opened by people and %d by apps, at a median of %s from opening.",
 				repo.Slug, repo.Merged.All, repo.Merged.People, repo.Merged.Bots, durationText(median)), "")},

@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -80,9 +79,10 @@ type Coverage struct {
 	Synced time.Time `json:"synced"`
 }
 
-// key names a pull request across reads, in lower case, because GitHub matches an owner and
-// a name in any case.
-func key(slug string, number int) string { return fmt.Sprintf("%s#%d", strings.ToLower(slug), number) }
+// key names a pull request across reads.
+func key(slug string, number int) string {
+	return fmt.Sprintf("%s#%d", pullrequests.SlugKey(slug), number)
+}
 
 // FileFor is the store's file in dir for a scope: a name digested from its repos and owners,
 // so two scopes never share rows, and an edit to the registry starts a file of its own.
@@ -250,7 +250,7 @@ func (s *Store) Keep(ctx context.Context, records []pullrequests.HistoryRecord, 
 		if r.Bot != nil {
 			bot = *r.Bot
 		}
-		if _, err := upsert.ExecContext(ctx, strings.ToLower(r.Slug), r.Number, r.Slug, r.Title, r.URL, r.Author, bot, r.State,
+		if _, err := upsert.ExecContext(ctx, pullrequests.SlugKey(r.Slug), r.Number, r.Slug, r.Title, r.URL, r.Author, bot, r.State,
 			r.CreatedAt.UTC().Format(stamp), r.UpdatedAt.UTC().Format(stamp), nullStamp(r.MergedAt), nullStamp(r.ClosedAt), r.ReviewRound); err != nil {
 			return fmt.Errorf("writing %s#%d to the closed pull requests' cache: %w", r.Slug, r.Number, err)
 		}
