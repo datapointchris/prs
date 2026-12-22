@@ -120,6 +120,19 @@ func (pr PullRequest) Key() string {
 	return pr.Provider + ":" + SlugKey(pr.Slug) + "#" + strconv.Itoa(pr.Number)
 }
 
+// StandsOver says this record of a pull request stands over other, another record of the same
+// one: the record updated later does, and where either names no time or both name the same,
+// a merged or closed one does. GitHub's open search still finds a pull request for a while
+// after it merges, with the record it read before. A reopened one moves its update time, so
+// its open record can stand over a closed one read before it.
+func (pr PullRequest) StandsOver(other PullRequest) bool {
+	if pr.UpdatedAt != nil && other.UpdatedAt != nil && !pr.UpdatedAt.Equal(*other.UpdatedAt) {
+		return pr.UpdatedAt.After(*other.UpdatedAt)
+	}
+	standing, err := pr.Standing()
+	return err == nil && standing != Open
+}
+
 // Listing is what one provider's read found: its pull requests, and what it could not
 // cover while still reading.
 type Listing struct {

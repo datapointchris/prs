@@ -79,11 +79,6 @@ type Coverage struct {
 	Synced time.Time `json:"synced"`
 }
 
-// key names a pull request across reads.
-func key(slug string, number int) string {
-	return fmt.Sprintf("%s#%d", pullrequests.SlugKey(slug), number)
-}
-
 // FileFor is the store's file in dir for a scope: a name digested from its repos and owners,
 // so two scopes never share rows, and an edit to the registry starts a file of its own.
 func FileFor(dir string, scope pullrequests.Scope) string {

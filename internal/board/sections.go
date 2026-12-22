@@ -79,7 +79,7 @@ type closeMadeHere struct {
 }
 
 // records is one record of each pull request the board holds: each listing's, the closed
-// ones only within the window, then extra, the newer of two that read one pull request.
+// ones only within the window, then extra. Where two read one pull request, StandsOver picks.
 //
 // A merge or close a key made here stands over the record a listing read before the key,
 // which still reads open. A listing read that started after the key reads the pull request's
@@ -96,7 +96,9 @@ func (b *Board) records(now time.Time, extra ...pullrequests.PullRequest) []pull
 			readFrom[key] = started
 		}
 		if have, ok := byKey[key]; ok {
-			byKey[key] = newer(have, pr)
+			if pr.StandsOver(have) {
+				byKey[key] = pr
+			}
 			return
 		}
 		byKey[key] = pr
@@ -136,22 +138,6 @@ func (b *Board) records(now time.Time, extra ...pullrequests.PullRequest) []pull
 		prs = append(prs, byKey[key])
 	}
 	return pullrequests.Finish(prs, b.repos, now)
-}
-
-// newer is the record of one pull request written last: the one updated later, and where
-// neither says or both say the same, the closed one. A reopened pull request moves its update
-// time, so an open record can still stand over a closed one read before it.
-func newer(a, b pullrequests.PullRequest) pullrequests.PullRequest {
-	if a.UpdatedAt != nil && b.UpdatedAt != nil && !a.UpdatedAt.Equal(*b.UpdatedAt) {
-		if a.UpdatedAt.After(*b.UpdatedAt) {
-			return a
-		}
-		return b
-	}
-	if sectionOf(b) == recentlyClosed {
-		return b
-	}
-	return a
 }
 
 // ordered is the pull requests in the order the board draws them: the people's then the

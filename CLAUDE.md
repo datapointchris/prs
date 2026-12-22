@@ -78,7 +78,9 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **A pull request's group comes from its own record**: recently closed once its state is
   merged or closed, whichever listing read it, then bots where `bot` is true, then people.
   Where two listings read one pull request, the record updated last stands, because
-  GitHub's open search still finds a pull request for a while after it merges. A merge or
+  GitHub's open search still finds a pull request for a while after it merges.
+  `PullRequest.StandsOver` alone says which stands, for the board and the summary's counts
+  alike. A merge or
   close a key made here stands over a record read before the key, and gives way once a
   listing read that started after the key holds the pull request, because that read is
   the evidence the change took.

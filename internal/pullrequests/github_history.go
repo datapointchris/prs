@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/datapointchris/prs/internal/registry"
 )
 
 // searchCap is the most results GitHub's search returns for one query, however many pages
@@ -98,6 +100,17 @@ func (r HistoryRecord) IsBot() bool { return r.Bot != nil && *r.Bot }
 
 // Merged says it merged.
 func (r HistoryRecord) Merged() bool { return r.MergedAt != nil }
+
+// PullRequest is the record as a listing would hold it, in the fields the history reads, so
+// the two compare by Key and StandsOver. GitHub is the one host whose history prs reads.
+func (r HistoryRecord) PullRequest() PullRequest {
+	_, name, _ := strings.Cut(r.Slug, "/")
+	return PullRequest{
+		Provider: registry.GitHub, Repo: name, Slug: r.Slug, Number: r.Number, Title: r.Title, URL: r.URL,
+		Author: r.Author, Bot: r.Bot, State: r.State,
+		CreatedAt: r.CreatedAt, UpdatedAt: &r.UpdatedAt, MergedAt: r.MergedAt, ClosedAt: r.ClosedAt,
+	}
+}
 
 // historySearch is one search of the history, over one stretch of time. A zero to runs to
 // whenever the search is answered. after is the page's cursor, empty for the first page.

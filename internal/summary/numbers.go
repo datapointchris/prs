@@ -124,19 +124,19 @@ const (
 )
 
 // Count is the numbers for the window, from the merged and closed pull requests in kept and
-// the open ones in open. Where both hold a pull request, the record updated last stands, as
-// on the board. GitHub's open search still finds one for a while after it merges, with the
-// record it read before the merge, and one reopened since the store read it is newer in
-// open. A record in open counts only while it stands open. Days start at midnight in loc.
+// the open ones in open. Where both hold a pull request, the one that StandsOver the other
+// counts, as on the board. A record in open counts only while it stands open. Days start at
+// midnight in loc.
 func Count(window Window, kept []pullrequests.HistoryRecord, open []pullrequests.PullRequest, loc *time.Location) Numbers {
 	n := Numbers{
 		Window: window.Name, Since: window.Since, Until: window.Until,
 		Repos: []RepoMerges{}, MergedOver: []PeriodMerges{}, OpenOver: []OpenAt{},
 	}
 	within := func(at time.Time) bool { return !at.Before(window.Since) && at.Before(window.Until) }
-	keptAt := map[string]time.Time{}
+	keptAs := map[string]pullrequests.PullRequest{}
 	for _, c := range kept {
-		keptAt[key(c.Slug, c.Number)] = c.UpdatedAt
+		pr := c.PullRequest()
+		keptAs[pr.Key()] = pr
 	}
 	reopened := map[string]bool{}
 	var stillOpen []pullrequests.PullRequest
@@ -144,18 +144,17 @@ func Count(window Window, kept []pullrequests.HistoryRecord, open []pullrequests
 		if standing, err := pr.Standing(); err == nil && standing != pullrequests.Open {
 			continue
 		}
-		k := key(pr.Slug, pr.Number)
-		if at, held := keptAt[k]; held {
-			if pr.UpdatedAt == nil || !pr.UpdatedAt.After(at) {
+		if have, held := keptAs[pr.Key()]; held {
+			if !pr.StandsOver(have) {
 				continue
 			}
-			reopened[k] = true
+			reopened[pr.Key()] = true
 		}
 		stillOpen = append(stillOpen, pr)
 	}
 	var closed []pullrequests.HistoryRecord
 	for _, c := range kept {
-		if c.ClosedAt != nil && !reopened[key(c.Slug, c.Number)] {
+		if c.ClosedAt != nil && !reopened[c.PullRequest().Key()] {
 			closed = append(closed, c)
 		}
 	}
