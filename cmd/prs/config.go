@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/datapointchris/goclikit"
 	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
@@ -14,15 +15,14 @@ import (
 )
 
 func configCommand() *cobra.Command {
-	cmd := &cobra.Command{
+	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "config",
 		Short: "Show where prs's config lives and what it says",
 		Example: `  # which repos prs reads, how often it refreshes, and where each value came from
   prs config show
   # open the config file in your editor
   $EDITOR "$(prs config path)"`,
-		Args: cobra.NoArgs,
-	}
+	})
 	cmd.AddCommand(&cobra.Command{
 		Use:   "path",
 		Short: "Print the config file's path",
