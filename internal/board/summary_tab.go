@@ -36,25 +36,34 @@ type Summary struct {
 	// scope is the GitHub repos and owners the board reads, and history nil where it reads
 	// none, since only GitHub's listing says when a pull request closed.
 	scope   pullrequests.Scope
-	history *gotermboard.Source[keptHistory]
-	// opened is what the store held when the tab opened, which draws until history's first
-	// read lands, and openFault why it could not be read. cacheFault is why the store's file
-	// could not be opened, so the tab keeps the history in memory.
-	opened     keptHistory
+	history *gotermboard.Source[struct{}]
+	// openFault is why the store could not be read when the tab opened. cacheFault is why its
+	// file could not be opened, so the tab keeps the history in memory.
 	openFault  string
 	cacheFault string
 
-	mu     sync.Mutex
-	window pullrequests.Since
-	until  time.Time
+	// loading is held through each load, so a load for a window that w or W has since left
+	// never replaces a longer window's rows. mu guards the fields after it.
+	loading sync.Mutex
+	mu      sync.Mutex
+	window  pullrequests.Since
+	until   time.Time
+	loaded  keptHistory
 }
 
-// keptHistory is the merged and closed pull requests the store holds, and how far it reaches.
+// keptHistory is the pull requests the store holds merged or closed since from, and how far
+// the store reaches.
 type keptHistory struct {
 	closed   []pullrequests.HistoryRecord
+	from     time.Time
 	coverage summary.Coverage
 	covered  bool
 }
+
+// closedBeforeWindow is how far back of the window's start a load reads. GitHub's open search
+// still finds a pull request for a while after it closes, and the counts drop one only where
+// its closed record is loaded.
+const closedBeforeWindow = 24 * time.Hour
 
 // OpenSummary is the Summary tab over the board's repos, counting window, with the merged and
 // closed pull requests kept in a file under dir for the repos read, and read again every
@@ -77,17 +86,15 @@ func (b *Board) OpenSummary(ctx context.Context, dir string, every time.Duration
 		// An in-memory database opens without touching the disk.
 		s.store, _ = summary.Open(ctx, "")
 	}
-	s.opened, s.openFault = s.load(ctx)
-	s.history = gotermboard.NewSource("github history", every, func(ctx context.Context) (keptHistory, string, error) {
+	if err := s.load(ctx); err != nil {
+		s.openFault = err.Error()
+	}
+	s.history = gotermboard.NewSource("github history", every, func(ctx context.Context) (struct{}, string, error) {
 		now := time.Now()
 		if err := summary.Sync(ctx, s.store, s.scope, s.Window().From(now), now); err != nil {
-			return keptHistory{}, "", err
+			return struct{}{}, "", err
 		}
-		kept, fault := s.load(ctx)
-		if fault != "" {
-			return keptHistory{}, "", fmt.Errorf("%s", fault)
-		}
-		return kept, "", nil
+		return struct{}{}, "", s.load(ctx)
 	})
 	return s
 }
@@ -100,17 +107,44 @@ func (s *Summary) Close() error {
 	return s.store.Close()
 }
 
-// load is what the store holds now, and why it could not be read.
-func (s *Summary) load(ctx context.Context) (keptHistory, string) {
+// load reads what the store holds for the window now. One that fails leaves the last load.
+func (s *Summary) load(ctx context.Context) error {
+	s.loading.Lock()
+	defer s.loading.Unlock()
+	return s.loadHeld(ctx)
+}
+
+// loadFurtherBack loads only where the window now reaches further back than the last load,
+// once any load under way has ended.
+func (s *Summary) loadFurtherBack(ctx context.Context) error {
+	s.loading.Lock()
+	defer s.loading.Unlock()
+	if !s.kept().from.After(s.loadsFrom(time.Now())) {
+		return nil
+	}
+	return s.loadHeld(ctx)
+}
+
+// loadHeld is load, for a caller holding loading.
+func (s *Summary) loadHeld(ctx context.Context) error {
 	coverage, covered, err := s.store.Coverage(ctx)
 	if err != nil {
-		return keptHistory{}, err.Error()
+		return err
 	}
-	closed, err := s.store.Closed(ctx, time.Time{})
+	from := s.loadsFrom(time.Now())
+	closed, err := s.store.Closed(ctx, from)
 	if err != nil {
-		return keptHistory{}, err.Error()
+		return err
 	}
-	return keptHistory{closed: closed, coverage: coverage, covered: covered}, ""
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loaded = keptHistory{closed: closed, from: from, coverage: coverage, covered: covered}
+	return nil
+}
+
+// loadsFrom is the earliest close the window's counts at now read.
+func (s *Summary) loadsFrom(now time.Time) time.Time {
+	return s.Window().From(now).Add(-closedBeforeWindow)
 }
 
 // Window is the window the tab counts.
@@ -136,13 +170,12 @@ func (s *Summary) countsTo(now time.Time) time.Time {
 	return s.until
 }
 
-// kept is the history the counts come from: its last good read, or before its first, what
-// the store held when the tab opened.
+// kept is the history the counts come from: the last good load, and none where GitHub hosts
+// no repo.
 func (s *Summary) kept() keptHistory {
-	if s.history == nil || s.history.Status().ReadAt.IsZero() {
-		return s.opened
-	}
-	return s.history.Value()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.loaded
 }
 
 // Sources is gotermboard.Board's: the board's open listings, then the history.
@@ -172,7 +205,9 @@ func (s *Summary) Actions() []gotermboard.Action {
 }
 
 // step moves the window by one along SummaryWindows, round from the last to the first. A
-// window the store does not reach back to is read at once.
+// window reaching further back than the last load is loaded from the store before it draws.
+// One the store does not reach back to is read from GitHub at once, and so is one whose load
+// failed, which that read then tries again and names in the strip.
 func (s *Summary) step(by int) func(*gotermboard.Model) tea.Cmd {
 	return func(m *gotermboard.Model) tea.Cmd {
 		s.mu.Lock()
@@ -183,8 +218,11 @@ func (s *Summary) step(by int) func(*gotermboard.Model) tea.Cmd {
 		name := SummaryWindows[(at+by+len(SummaryWindows))%len(SummaryWindows)]
 		s.window, _ = pullrequests.ParseSince(name, time.Local)
 		s.mu.Unlock()
-		if kept := s.kept(); s.history != nil && (!kept.covered || kept.coverage.From.After(s.Window().From(time.Now()))) {
-			s.history.Force()
+		if s.history != nil {
+			err := s.loadFurtherBack(context.Background())
+			if kept := s.kept(); err != nil || !kept.covered || kept.coverage.From.After(s.Window().From(time.Now())) {
+				s.history.Force()
+			}
 		}
 		m.Rebuild()
 		m.Say("counting the last " + name)
@@ -201,8 +239,8 @@ func (s *Summary) statuses() []gotermboard.Status {
 	}
 	if s.history != nil {
 		status := s.history.Status()
-		if status.ReadAt.IsZero() && s.opened.covered {
-			status.ReadAt = s.opened.coverage.Synced
+		if kept := s.kept(); status.ReadAt.IsZero() && kept.covered {
+			status.ReadAt = kept.coverage.Synced
 		}
 		if status.Fault == "" && s.openFault != "" && status.ReadAt.IsZero() {
 			status.Fault = s.openFault

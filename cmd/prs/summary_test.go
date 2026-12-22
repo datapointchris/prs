@@ -128,8 +128,9 @@ func closedHistory(now time.Time) []map[string]any {
 }
 
 // The Summary tab counts the window it opens on, 30d, and each window w and W step it to, and
-// titles each chart with its counts. Its second start draws the counts its cache kept while
-// GitHub fails.
+// titles each chart with its counts. A read made at 7d leaves out what only 30d counts, so
+// stepping back to 30d counts it again. Its second start draws the counts its cache kept
+// while GitHub fails.
 func TestTheSummaryTabCountsEachWindowChartsItAndPaintsFromItsCacheOnTheNextStart(t *testing.T) {
 	t.Parallel()
 	s := newStandIn(t)
@@ -150,9 +151,14 @@ func TestTheSummaryTabCountsEachWindowChartsItAndPaintsFromItsCacheOnTheNextStar
 	for _, pattern := range []string{`merged\s+3\s+2\s+1`, `closed unmerged\s+1\s+1\s+0`, `median to merge\s+4\.0h\s+12\.5h\s+4\.0h`, `reviewed by a round\s+33%`} {
 		term.WaitForPattern(pattern)
 	}
+	s.github.reopen(36)
+	term.Press("R")
+	term.WaitForPattern(`closed unmerged\s+0\s+0\s+0`)
 	term.Press("w", "w")
 	term.WaitFor("counting the last 30d")
-	term.WaitForPattern(`merged\s+4\s+3\s+1`)
+	for _, pattern := range []string{`merged\s+4\s+3\s+1`, `closed unmerged\s+1\s+1\s+0`} {
+		term.WaitForPattern(pattern)
+	}
 	term.Press("q")
 	if code := term.WaitExit(); code != 0 {
 		t.Errorf("q exited %d", code)

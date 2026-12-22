@@ -263,7 +263,9 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   store keeps one row of it.
 - **The closed history is a cache.** Its version is a digest of its schema, so a file of
   another shape is emptied and read again rather than migrated. There is one per set of
-  repos, named by `Scope.Names`, so a registry edit starts a new one.
+  repos, named by `Scope.Names`, so a registry edit starts a new one. The Summary tab loads
+  from it only what closed since a day before its window's start, so a step to a window
+  reaching further back loads again.
 - **The recaps tab reads nothing its commands print but the list's `<kind> <label>`
   lines.** A recap is the markdown show printed, drawn whole. The commands are the
   config's, so prs knows nothing of the program behind them, and a config naming no list,
