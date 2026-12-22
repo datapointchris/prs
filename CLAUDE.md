@@ -132,7 +132,8 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   `menuKeys` misses shows on the footer rather than hiding a choice.
 - **What a merge state means is `mergeMeanings`' alone**: its word, whether it is ready, and
   the blocker the fix menu offers fixes for. `mergeStateOf` reads a draft as DRAFT and a
-  conflict as DIRTY whatever else GitHub reports, for the row's word and `blockerOf` alike.
+  conflict as DIRTY whatever else GitHub reports, for the row's word, `blockerOf`, the mark
+  and a batch's read alike, so index `mergeMeanings` by it and never by `MergeStateStatus`.
 - **A conflict is resolved by merging the base into the head in a worktree detached at
   it**, at `<worktree_root>/<provider>/<owner>/<name>/pr-<n>-catch-up`, never on its branch,
   because the branch is often checked out in another worktree and a local branch can hold

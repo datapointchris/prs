@@ -147,8 +147,8 @@ func mergeBlocker(pr pullrequests.PullRequest) string {
 	switch {
 	case pr.MergeStateStatus == nil:
 		why = append(why, pr.Provider+" reports no merge state for it")
-	case !mergeMeanings[*pr.MergeStateStatus].ready:
-		why = append(why, "GitHub reads its merge state as "+words(*pr.MergeStateStatus)+", not ready")
+	case !mergeMeanings[mergeStateOf(pr)].ready:
+		why = append(why, "GitHub reads its merge state as "+words(mergeStateOf(pr))+", not ready")
 	}
 	return strings.Join(why, ", and ")
 }
@@ -676,15 +676,15 @@ func (b *Board) mergeInTurn(m *gotermboard.Model, queue []pullrequests.PullReque
 }
 
 // readMergeState reads the pull request again for its merge state, with its detail, and again
-// after a pause while GitHub is still computing it, up to mergeStateReads times. A draft is not
-// waited on, because a draft does not merge whatever GitHub works out.
+// after a pause while GitHub is still computing it, up to mergeStateReads times. A draft or a
+// conflict is not waited on, because neither merges whatever GitHub works out.
 func readMergeState(ctx context.Context, provider pullrequests.Provider, ref pullrequests.Reference) (pullrequests.PullRequest, *pullrequests.Detail, error) {
 	for read := 1; ; read++ {
 		fresh, detail, err := provider.ReadOne(ctx, ref)
 		if err != nil {
 			return pullrequests.PullRequest{}, nil, fmt.Errorf("reading it again failed: %w", err)
 		}
-		if fresh.MergeStateStatus == nil || fresh.Draft || !mergeMeanings[*fresh.MergeStateStatus].computing || read == mergeStateReads {
+		if !mergeMeanings[mergeStateOf(fresh)].computing || read == mergeStateReads {
 			return fresh, detail, nil
 		}
 		select {
