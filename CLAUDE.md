@@ -30,10 +30,8 @@ person wrote through `internal/rootedpath`.
 `prs tui --json`, and a test holds both outputs to it. gotermboard's
 `nvim-diff-threads.schema.json` is the shape of the threads file a diff in nvim is handed,
 held the same way, and
-`cmd/prs/summary.schema.json` the shape of `prs summary --json`,
-`cmd/prs/recaps.schema.json` the shape of `prs tui --view recaps --json`, and
-`cmd/prs/config.schema.json` the shape of `prs config show --json`. `configShownOf` in
-`config_show.go` works out what `prs config show` prints once, for the text and the JSON.
+`cmd/prs/summary.schema.json` the shape of `prs summary --json`, and
+`cmd/prs/recaps.schema.json` the shape of `prs tui --view recaps --json`.
 
 A tab is an entry in `tuiTabs` in `cmd/prs/tui.go`: the name `--view` takes, the flags its
 `--once` and `--json` read, why a config leaves it out, and how it opens on the board into

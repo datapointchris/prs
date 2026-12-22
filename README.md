@@ -488,13 +488,8 @@ first, which `--once` draws beside the list, in the shape
 [`cmd/prs/recaps.schema.json`](cmd/prs/recaps.schema.json) gives. Either exits 1 where the
 list or that recap could not be read, or the list printed a line that is not a window.
 
-`prs config show --json` prints each setting prs resolved, its value and the layer it came
-from, in the shape [`cmd/prs/config.schema.json`](cmd/prs/config.schema.json) gives. Each
-window action and merge fix the config adds carries whether this machine offers it, why prs
-refuses it, and which programs it is missing. It reads no provider.
-
-Each of these but the last exits 1 after printing when a read failed or left open pull
-requests out, because a failed read and a repo with no open pull requests otherwise print the same rows.
+Each of these exits 1 after printing when a read failed or left open pull requests out,
+because a failed read and a repo with no open pull requests otherwise print the same rows.
 A refused search, a Bitbucket repo that failed or is not checked out, and a search past
 its page each leave pull requests out. The rest of the rows still print. A recently closed
 read past its page is not counted, because it keeps the newest, and the line at the top
@@ -504,5 +499,4 @@ says how many it left out.
 prs list --json | jq -r '.[] | select(.merge_state_status == "BEHIND") | .url'
 prs tui --json | jq '.pull_requests[] | {slug, number, checks, review, stacked_on}'
 prs summary --since 7d --json | jq '{merged, median_seconds_to_merge}'
-prs config show --json | jq '.window_actions[] | select(.offered | not) | {key, refused, missing}'
 ```
