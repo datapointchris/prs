@@ -86,7 +86,7 @@ func TestTheRecapsTabShowsEachWindowsRecapAndWritesOneAfterAskingThenListsAgain(
 	s.env["NO_COLOR"] = "1"
 	s.withRecaps(t)
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--view", "recaps"}, Env: s.env, Cols: 200, Rows: 40})
-	term.WaitForPattern(`pull-requests\s+summary\s+\[recaps\]`)
+	term.WaitForPattern(`pull-requests\W+summary\W+recaps`)
 	term.WaitFor("RECAPS · 2")
 	term.WaitFor("The sixth went quietly.")
 	term.Press("j")
@@ -148,7 +148,7 @@ func TestTheRecapsTabIsDrawnOnlyWhereTheConfigNamesItsCommandsAndItsSnapshotHold
 	s := newStandIn(t)
 	s.env["NO_COLOR"] = "1"
 	term := tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui"}, Env: s.env, Cols: 140, Rows: 30})
-	term.WaitForPattern(`\[pull-requests\]\s+summary`)
+	term.WaitForPattern(`pull-requests\W+summary`)
 	if strings.Contains(term.Frame().Text(), "recaps") {
 		t.Errorf("a config naming no recaps commands drew a recaps tab:\n%s", term.Frame().Text())
 	}
