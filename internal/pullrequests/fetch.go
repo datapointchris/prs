@@ -246,19 +246,50 @@ func fetch(ctx context.Context, t LocalDiff, withBase bool) (Fetched, error) {
 		return Fetched{}, fmt.Errorf("could not fetch #%d in %s: %w", t.Number, t.Repo, err)
 	}
 	defer release()
-	head := []string{"git", "fetch", "--quiet", "--force"}
-	if !withBase {
-		head = append(head, "--no-write-fetch-head", "--no-auto-maintenance")
-	}
-	if _, err := Run(ctx, t.Checkout, append(head, "origin", t.Head+":"+t.Ref())...); err != nil {
+	if _, err := Run(ctx, t.Checkout, headFetch(withBase, t)...); err != nil {
 		return Fetched{}, fmt.Errorf("could not fetch #%d in %s: %w", t.Number, t.Repo, err)
 	}
-	var got Fetched
+	baseFault := ""
 	if withBase {
 		if _, err := Run(ctx, t.Checkout, "git", "fetch", "--quiet", "origin", t.Base); err != nil {
-			got.BaseFault = err.Error()
+			baseFault = err.Error()
 		}
 	}
+	return fetchedInto(ctx, t, withBase, baseFault)
+}
+
+// fetchHeads fetches the head of each of targets, which share one checkout, into its Ref as
+// FetchHead does, in one git fetch. Most of a fetch's time is reaching origin, so the heads
+// cost about what one does. git fetches none of them where origin lacks one.
+func fetchHeads(ctx context.Context, targets []LocalDiff) error {
+	checkout := targets[0].Checkout
+	release, err := lockCheckout(ctx, checkout)
+	if err != nil {
+		return err
+	}
+	defer release()
+	_, err = Run(ctx, checkout, headFetch(false, targets...)...)
+	return err
+}
+
+// headFetch is the git fetch of each target's head into its Ref. One nobody asked for writes
+// no FETCH_HEAD and starts no maintenance.
+func headFetch(asked bool, targets ...LocalDiff) []string {
+	argv := []string{"git", "fetch", "--quiet", "--force"}
+	if !asked {
+		argv = append(argv, "--no-write-fetch-head", "--no-auto-maintenance")
+	}
+	argv = append(argv, "origin")
+	for _, t := range targets {
+		argv = append(argv, t.Head+":"+t.Ref())
+	}
+	return argv
+}
+
+// fetchedInto reads what a fetch left in the target's Ref, and fails where the checkout has no
+// origin/<base> to diff it against.
+func fetchedInto(ctx context.Context, t LocalDiff, withBase bool, baseFault string) (Fetched, error) {
+	got := Fetched{BaseFault: baseFault}
 	if _, err := Run(ctx, t.Checkout, "git", "rev-parse", "--verify", "--quiet", "origin/"+t.Base); err != nil {
 		switch {
 		case !withBase:

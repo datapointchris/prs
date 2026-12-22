@@ -66,7 +66,7 @@ const retryAtMost = 30 * time.Minute
 // Diffs holds each pull request's Diff in memory, by Key, read in the background after a
 // listing lands, so the Diff section never waits on the network. A diff comes from its host
 // where the host's client has one, and from the repo's checkout otherwise, its head fetched
-// by FetchHead. One is read again when its row's head commit or base moves, or once a failed
+// by fetchTogether or FetchHead. One is read again when its row's head commit or base moves, or once a failed
 // read has waited out its retry. A row naming no head commit is read again when its update
 // time moves.
 type Diffs struct {
@@ -163,11 +163,13 @@ func inTurn(due []dueDiff) [][]dueDiff {
 	return queues
 }
 
-// readInTurn reads each of queue in turn. A fetch that got no answer fails the rest of its
-// checkout's unread, because each would wait out the same timeout, and d waits behind them.
+// readInTurn reads each of queue in turn, its heads fetched together first. A fetch of one
+// head that got no answer fails the rest of its checkout's unread, because each would wait out
+// the same timeout, and d waits behind them.
 func (d *Diffs) readInTurn(ctx context.Context, queue []dueDiff) {
+	fetched := fetchTogether(ctx, queue)
 	for i, read := range queue {
-		diff, err := d.read(ctx, read.pr, read.inCheckout)
+		diff, err := d.read(ctx, read, fetched)
 		d.store(read.pr, diff, err)
 		if read.inCheckout && errors.Is(err, ErrNoAnswer) {
 			for _, rest := range queue[i+1:] {
@@ -176,6 +178,29 @@ func (d *Diffs) readInTurn(ctx context.Context, queue []dueDiff) {
 			return
 		}
 	}
+}
+
+// fetchTogether fetches the heads of a checkout's queue in one git fetch, and returns the Ref
+// of each it fetched. It returns none for a queue of one, and none where the fetch failed, as
+// one branch gone from origin fails it for all. Each read then fetches its own head, so a
+// failure lands on the pull request it belongs to.
+func fetchTogether(ctx context.Context, queue []dueDiff) map[string]bool {
+	if len(queue) < 2 {
+		return nil
+	}
+	var targets []LocalDiff
+	fetched := map[string]bool{}
+	for _, read := range queue {
+		// A pull request with no LocalDiff is left out, and its own read says why.
+		if target, err := LocalDiffOf(ctx, read.pr); err == nil {
+			targets = append(targets, target)
+			fetched[target.Ref()] = true
+		}
+	}
+	if len(targets) < 2 || fetchHeads(ctx, targets) != nil {
+		return nil
+	}
+	return fetched
 }
 
 // claim marks each pull request whose diff is due as reading, and returns them. A diff its
@@ -271,12 +296,13 @@ func diffRoute(pr PullRequest) (inCheckout bool, cannot string) {
 }
 
 // read reads the pull request's diff where diffRoute sends it, and keeps its files where it
-// changes no more lines than the limit.
-func (d *Diffs) read(ctx context.Context, pr PullRequest, inCheckout bool) (Diff, error) {
+// changes no more lines than the limit. fetched holds the Refs fetchTogether fetched.
+func (d *Diffs) read(ctx context.Context, due dueDiff, fetched map[string]bool) (Diff, error) {
+	pr := due.pr
 	var diff Diff
 	var text string
-	if inCheckout {
-		head, out, err := diffInCheckout(ctx, pr)
+	if due.inCheckout {
+		head, out, err := diffInCheckout(ctx, pr, fetched)
 		if err != nil {
 			return Diff{}, err
 		}
@@ -301,16 +327,21 @@ func (d *Diffs) read(ctx context.Context, pr PullRequest, inCheckout bool) (Diff
 	return diff, nil
 }
 
-// diffInCheckout fetches the pull request's head alone, then diffs its LocalDiff, and returns
-// the head's commit and the diff. The flags fix the output this package reads, whatever the
+// diffInCheckout fetches the pull request's head alone, unless fetched holds its Ref, then
+// diffs its LocalDiff, and returns the head's commit and the diff. The flags fix the output this package reads, whatever the
 // user's git config says: no color, no external or textconv driver, a/ and b/ prefixes,
 // renames found, and paths written as they are.
-func diffInCheckout(ctx context.Context, pr PullRequest) (string, string, error) {
+func diffInCheckout(ctx context.Context, pr PullRequest, fetched map[string]bool) (string, string, error) {
 	target, err := LocalDiffOf(ctx, pr)
 	if err != nil {
 		return "", "", err
 	}
-	got, err := FetchHead(ctx, target)
+	var got Fetched
+	if fetched[target.Ref()] {
+		got, err = fetchedInto(ctx, target, false, "")
+	} else {
+		got, err = FetchHead(ctx, target)
+	}
 	if err != nil {
 		return "", "", err
 	}

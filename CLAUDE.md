@@ -244,7 +244,9 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   so `FetchHead` fetches a Bitbucket head into `refs/remotes/origin/pr/<n>` alone, with no
   `FETCH_HEAD` and no base, while `d`'s `Fetch` also moves `origin/<base>`. Both resolve
   the checkout, head and base through `LocalDiffOf`, and fetch one at a time per checkout,
-  because two at once contend for its ref locks. `lockCheckout` holds a flock on `prs.lock`
+  because two at once contend for its ref locks. `fetchTogether` brings every due head of one
+  checkout in a single git fetch, and where it fails each is fetched alone, so a branch gone
+  from origin fails only its own pull request. `lockCheckout` holds a flock on `prs.lock`
   in the repository's common git directory, so a second prs, such as a `prs tui --pr`
   beside the board, waits too. A merged Bitbucket one is refused, because
   in the checkout a merged branch diffs as nothing against its base. A diff the listing's
