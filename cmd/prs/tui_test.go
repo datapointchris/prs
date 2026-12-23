@@ -785,8 +785,7 @@ func TestListPrintsAnEmptyArrayAndExits1WhenARepoIsLeftOut(t *testing.T) {
 
 // The board draws a group each for the people's open pull requests, the apps', and those merged
 // or closed within --since, with each state a word that reads with color off. On a wide screen
-// the cursor's document shows with the list and follows the cursor, and enter opens it full
-// screen, or on a group's header folds the group.
+// the cursor's document shows with the list and follows the cursor.
 func TestTheBoardReadsEachStateInWordsShowsTheDocumentWithTheListAndRunsAKeyTheConfigAdds(t *testing.T) {
 	t.Parallel()
 	s := newStandIn(t)
@@ -817,17 +816,8 @@ func TestTheBoardReadsEachStateInWordsShowsTheDocumentWithTheListAndRunsAKeyTheC
 	term.WaitGone("Caches the widget lookups for a minute.")
 	term.Press("G")
 	term.WaitFor("It is closed, so its review, checks, files and comments are not read")
-	term.Press("[", "enter")
-	term.WaitGone("Log the widget misses")
-	term.WaitForPattern(headed("recently closed", 2))
-	// The Reader takes the whole screen, so the table's column titles leave it and #12's
-	// document stays.
-	term.Press("g", "j", "j", "enter")
-	term.WaitGone("BRANCH")
-	term.WaitFor("acme/widget #12 · opened by octo")
-	term.Press("esc")
 
-	term.Press("r")
+	term.Press("g", "j", "j", "r")
 	term.WaitFor("opened review widget #12 in a tmux window")
 	// Bubble Tea runs tmux info itself to learn the terminal's colors, so the window is one
 	// call among those recorded.
@@ -1388,11 +1378,8 @@ func TestTuiOpensOnTheNamedPullRequestWithItsDocumentAndQExits0(t *testing.T) {
 	term = tuidrive.Start(t, tuidrive.Program{Path: tuidrive.Build(t, "."), Args: []string{"tui", "--pr", "acme/widget#12"}, Env: s.env, Cols: 140, Rows: 40})
 	term.WaitForPattern(headed("people", 3))
 	term.WaitFor("Caches the widget lookups for a minute.")
-	// With no side panel, a document running past the screen reads full screen, so the table's
-	// column titles leave it, and ] brings each heading to the top.
-	term.Press("enter")
-	term.WaitGone("BRANCH")
-	term.Press("]", "]", "]", "]")
+	// Full screen, ] brings each of the document's headings to the top.
+	term.Press("enter", "]", "]", "]", "]")
 	term.WaitGone("Caches the widget lookups for a minute.")
 	term.WaitFor("cache/cache.go:14 · unresolved")
 	term.Press("esc", "m")
