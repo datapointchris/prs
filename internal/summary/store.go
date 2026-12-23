@@ -48,9 +48,10 @@ CREATE TABLE coverage (
   synced_at    TEXT NOT NULL
 );`
 
-// schemaVersion is a digest of schema, kept in the file's user_version, so any change to the
-// tables changes it. The store is a cache, so a file holding another shape is emptied and
-// read again rather than migrated.
+// schemaVersion is a digest of schema, so any change to the tables changes it. FileFor puts it
+// in the file's name, so two releases whose tables differ each keep a file of their own, and a
+// board left running across an install keeps its tables. The file's user_version holds it too.
+// The store is a cache, so a new shape is read again rather than migrated.
 var schemaVersion = func() int {
 	digest := sha256.Sum256([]byte(schema))
 	return int(binary.BigEndian.Uint32(digest[:4]) >> 1)
@@ -79,11 +80,12 @@ type Coverage struct {
 	Synced time.Time `json:"synced"`
 }
 
-// FileFor is the store's file in dir for a scope: a name digested from its repos and owners,
-// so two scopes never share rows, and an edit to the registry starts a file of its own.
+// FileFor is the store's file in dir for a scope: a name digested from its repos and owners
+// and from schemaVersion, so two scopes never share rows, two shapes never share tables, and
+// an edit to the registry starts a file of its own.
 func FileFor(dir string, scope pullrequests.Scope) string {
 	repos, owners := scope.Names()
-	raw, _ := json.Marshal(map[string][]string{"repos": repos, "owners": owners})
+	raw, _ := json.Marshal(map[string]any{"repos": repos, "owners": owners, "schema": schemaVersion})
 	digest := sha256.Sum256(raw)
 	return filepath.Join(dir, hex.EncodeToString(digest[:])[:16]+".db")
 }
@@ -114,20 +116,33 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return s, nil
 }
 
-// shape makes the tables where the file holds none, or another version's.
-func (s *Store) shape(ctx context.Context) error {
+// rowQuerier is the database, or a transaction on it.
+type rowQuerier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// userVersion is the user_version of the file q reads.
+func userVersion(ctx context.Context, q rowQuerier) (int, error) {
 	var version int
-	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+	err := q.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
+	return version, err
+}
+
+// shape makes the tables where the file holds none, or another version's. It reads the version
+// again under the write lock, because another prs opening the same new file can make the tables
+// and fill them between the first read and the lock.
+func (s *Store) shape(ctx context.Context) error {
+	if version, err := userVersion(ctx, s.db); err != nil || version == schemaVersion {
 		return err
-	}
-	if version == schemaVersion {
-		return nil
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if version, err := userVersion(ctx, tx); err != nil || version == schemaVersion {
+		return err
+	}
 	for _, statement := range []string{"DROP TABLE IF EXISTS pull_requests", "DROP TABLE IF EXISTS coverage", schema, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
@@ -221,12 +236,18 @@ func parseNullStamp(r pullrequests.HistoryRecord, text sql.NullString) (*time.Ti
 // and a prs summary can sync one file at once, so the coverage only widens: the earliest
 // From and the latest Synced stand. Each read asks for every update since a From older than
 // any sync's start, so the later sync read every change since the earlier one began.
-func (s *Store) Keep(ctx context.Context, records []pullrequests.HistoryRecord, coverage Coverage) error {
+//
+// builtOn is the coverage the records were read to add to, and nil where they are every one
+// since coverage.From. Keep writes nothing where the store has lost what builtOn claimed.
+func (s *Store) Keep(ctx context.Context, records []pullrequests.HistoryRecord, coverage Coverage, builtOn *Coverage) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("writing the closed pull requests' cache: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := stillHolds(ctx, tx, builtOn); err != nil {
+		return err
+	}
 	upsert, err := tx.PrepareContext(ctx, `INSERT INTO pull_requests
 		(slug_key, number, slug, title, url, author, bot, state, created_at, updated_at, merged_at, closed_at, review_round)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -257,6 +278,31 @@ func (s *Store) Keep(ctx context.Context, records []pullrequests.HistoryRecord, 
 		return fmt.Errorf("writing what the closed pull requests' cache covers: %w", err)
 	}
 	return tx.Commit()
+}
+
+// stillHolds refuses a write to tables of another version, or to a store that does not reach
+// back as far as builtOn. One reaching further back passes, because another sync widened it.
+func stillHolds(ctx context.Context, tx *sql.Tx, builtOn *Coverage) error {
+	version, err := userVersion(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("reading the version of the closed pull requests' cache: %w", err)
+	}
+	if version != schemaVersion {
+		return fmt.Errorf("the closed pull requests' cache holds tables of version %d, and this prs writes version %d, so nothing was kept", version, schemaVersion)
+	}
+	if builtOn == nil {
+		return nil
+	}
+	var reaches bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM coverage WHERE covered_from <= ?)",
+		builtOn.From.UTC().Format(stamp)).Scan(&reaches); err != nil {
+		return fmt.Errorf("reading what the closed pull requests' cache covers: %w", err)
+	}
+	if !reaches {
+		return fmt.Errorf("the closed pull requests' cache lost what it held back to %s while GitHub was read, so nothing was kept, and the next read fills it again",
+			builtOn.From.UTC().Format(stamp))
+	}
+	return nil
 }
 
 func nullStamp(at *time.Time) any {

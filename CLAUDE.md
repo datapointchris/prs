@@ -272,9 +272,11 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   often as it takes, because the search returns no more than that however many pages
   are read. A pull request on a split's middle instant is read by both halves, and the
   store keeps one row of it.
-- **The closed history is a cache.** Its version is a digest of its schema, so a file of
-  another shape is emptied and read again rather than migrated. There is one per set of
-  repos, named by `Scope.Names`, so a registry edit starts a new one. The Summary tab loads
+- **The closed history is a cache, a file for each set of repos and shape of its tables.**
+  `FileFor` names it from `Scope.Names` and `schemaVersion`, a digest of the schema, so a
+  registry edit or a release with other tables starts a new file and reads GitHub again. A
+  board left running across an install keeps its own. `Keep` refuses a write where the
+  file's version differs or the coverage the read built on is gone. The Summary tab loads
   from it only what closed since a day before its window's start, so a step to a window
   reaching further back loads again.
 - **The recaps tab reads nothing its commands print but the list's `<kind> <label>`

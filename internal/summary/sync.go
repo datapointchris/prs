@@ -27,7 +27,7 @@ func Sync(ctx context.Context, store *Store, scope pullrequests.Scope, since, no
 		if err != nil {
 			return err
 		}
-		return store.Keep(ctx, read, next)
+		return store.Keep(ctx, read, next, nil)
 	}
 	var read []pullrequests.HistoryRecord
 	if since.Before(coverage.From) {
@@ -41,5 +41,5 @@ func Sync(ctx context.Context, store *Store, scope pullrequests.Scope, since, no
 	if err != nil {
 		return err
 	}
-	return store.Keep(ctx, append(read, changed...), next)
+	return store.Keep(ctx, append(read, changed...), next, &coverage)
 }

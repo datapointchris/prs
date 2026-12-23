@@ -409,7 +409,7 @@ line at the top lists the windows and lights the one counted.
   An app's merges draw in their own color, under a person's.
 - **The merged and closed pull requests are kept in SQLite** under
   `$XDG_CACHE_HOME/prs/closed-pull-requests/`, a file for each set of repos, so the tab
-  opens on what the last run kept. The first read of a window reads every pull request
+  opens on what the last run kept. A release that changes the tables starts a new file. The first read of a window reads every pull request
   updated within it, which holds every one merged or closed within it, because GitHub's
   `closed:` search leaves some out. Each read after asks only for those updated since the
   last, every `closed_refresh_every_seconds`, and a reopened one reads open again. A window reaching past
