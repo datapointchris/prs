@@ -395,7 +395,7 @@ prs tui --pr https://bitbucket.example.com/projects/FIN/repos/ledger/pull-reques
 ## The Summary tab
 
 `tab` moves from the board to the Summary tab, and `prs tui --view summary` opens on it. It
-counts the pull requests over a window, and `w` and `W` step it shorter and longer. The
+counts the pull requests over a window, and `w` and `W` step it longer and shorter. The
 line at the top lists the windows and lights the one counted.
 
 - **The counts split each number into all, those a person opened and those an app
