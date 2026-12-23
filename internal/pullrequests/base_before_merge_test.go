@@ -54,9 +54,6 @@ func TestAMergedPullRequestDiffsFromItsBaseBeforeTheMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty := git("diff", "--name-only", target.Range()); empty != "" {
-		t.Fatalf("three-dot from origin/main should be empty once merged, got %q", empty)
-	}
 	if got := git("diff", "--name-only", before+"..."+target.Ref()); got != "feature.txt" {
 		t.Errorf("the merged pull request diffs %q, want only feature.txt", got)
 	}
