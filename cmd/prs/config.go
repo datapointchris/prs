@@ -54,10 +54,17 @@ exists. The file is YAML:
       command: claude '/make-mergeable {number} {blocker}'
       row_reads: claude fixing
 
-repos_registry names the repo registry, a JSON file of repos, each with a name, an owner,
-a path, a status and optionally a provider. PRS_REPOS_REGISTRY names it ahead of the
-file, and with neither prs reads $XDG_DATA_HOME/prs/repos.json. In place of a registry,
-owners lists GitHub users and organizations whose every repo is read:
+repos_registry names the repo registry, a JSON file of repos:
+
+  {"repos": [
+    {"name": "widget", "owner": "acme", "path": "~/code/widget", "status": "active"}
+  ]}
+
+owner is the GitHub owner or the Bitbucket project key. prs reads only the repos whose
+status is active. path is where the repo is checked out, and may be left out. provider
+names the host of a repo that is not on GitHub. PRS_REPOS_REGISTRY names the registry
+ahead of the config file, and with neither prs reads $XDG_DATA_HOME/prs/repos.json. In
+place of a registry, owners lists GitHub users and organizations whose every repo is read:
 
   owners: [acme, octo]
 

@@ -45,6 +45,9 @@ type document struct {
 	} `json:"repos"`
 }
 
+// showsExample points a refusal of a registry's shape at the help that shows one.
+const showsExample = "as prs config path --help shows"
+
 // Load reads every active repo the file names, in the file's order. It refuses a repo on a
 // provider outside known, and a path rootedpath.Expand refuses.
 func Load(path string, known []string) ([]Repo, error) {
@@ -54,7 +57,7 @@ func Load(path string, known []string) ([]Repo, error) {
 	}
 	var doc document
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("reading the registry %s: %w", path, err)
+		return nil, fmt.Errorf("the registry %s should be a JSON object holding a repos array, %s: %w", path, showsExample, err)
 	}
 	fallback := doc.Provider
 	if fallback == "" {
@@ -63,13 +66,13 @@ func Load(path string, known []string) ([]Repo, error) {
 	var repos []Repo
 	for _, entry := range doc.Repos {
 		if entry.Status == nil {
-			return nil, fmt.Errorf("the registry %s gives %q no status", path, entry.Name)
+			return nil, fmt.Errorf("the registry %s gives %q no status, and prs reads only the repos whose status is active, %s", path, entry.Name, showsExample)
 		}
 		if *entry.Status != "active" {
 			continue
 		}
 		if entry.Owner == nil {
-			return nil, fmt.Errorf("the registry %s gives %q no owner", path, entry.Name)
+			return nil, fmt.Errorf("the registry %s gives %q no owner, which is its GitHub owner or Bitbucket project key, %s", path, entry.Name, showsExample)
 		}
 		provider := entry.Provider
 		if provider == "" {

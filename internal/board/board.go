@@ -548,7 +548,7 @@ func (b *Board) StripAt(now time.Time) []gotermboard.Line {
 func (b *Board) emptyReason() string {
 	switch {
 	case len(b.sources) == 0:
-		return "The registry names no active repo."
+		return "The registry names no repo whose status is active, as prs config path --help shows."
 	case b.failed():
 		return "No provider could be read, and the line above says why."
 	case b.unread():
