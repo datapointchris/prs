@@ -290,9 +290,10 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **Each run of the recaps list reads every recap again.** A recap read before the newest
   list run began is due, so `R`, the timer and a write's end all reach every recap, and a
   read under way when a write ended is read again.
-- **No test reads a real account or starts a real program a key runs.** `cmd/prs/tui_test.go`
-  puts a stand-in on `PATH` for every program a read or a key in the test runs, and its
-  testdata answers in each provider's published shape. GitHub's stand-in is an HTTP server
+- **No test reads a real account.** The `cmd/prs` tests put a stand-in on `PATH` for every
+  program a read or a key in the test runs, and the `internal/pullrequests` tests run real
+  git on temporary repositories. `cmd/prs/tui_test.go`'s testdata answers in each
+  provider's published shape. GitHub's stand-in is an HTTP server
   on a unix socket, named by `http_unix_socket` in a gh config the test writes, so go-gh
   sends every request there and none reaches GitHub. It answers GraphQL and REST's diff
   media type, and the stand-in git answers a diff from the same testdata file.
