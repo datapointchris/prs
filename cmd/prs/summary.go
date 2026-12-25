@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"github.com/datapointchris/goclikit"
+	"github.com/datapointchris/goclikit/timewindow"
 	"github.com/datapointchris/gotermboard"
 	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/prs/internal/board"
 	"github.com/datapointchris/prs/internal/config"
-	"github.com/datapointchris/prs/internal/pullrequests"
 )
 
 func summaryCommand() *cobra.Command {
@@ -60,10 +60,12 @@ print the same counts.`,
 			}
 			var end time.Time
 			if until != "" {
-				if end, err = pullrequests.ParseUntil(until, time.Now(), time.Local); err != nil {
-					return goclikit.UsageError(fmt.Errorf("--until %w", err))
+				bound, err := timewindow.ParseBound(until, time.Local)
+				if err != nil {
+					return goclikit.UsageError(fmt.Errorf("--until %q: %w", until, err))
 				}
-				if !end.After(window.From(time.Now())) {
+				end = bound.End(time.Now())
+				if !end.After(window.Start(time.Now())) {
 					return goclikit.UsageError(fmt.Errorf("--until %s ends the window at or before --since %s starts it", until, since))
 				}
 			}
@@ -104,12 +106,12 @@ print the same counts.`,
 
 // sinceFlag reads the text --since was given, and refuses one that starts at or after now,
 // because nothing has happened in that window and its zeros would read as a quiet one.
-func sinceFlag(text string) (pullrequests.Since, error) {
-	window, err := pullrequests.ParseSince(text, time.Local)
+func sinceFlag(text string) (timewindow.Bound, error) {
+	window, err := timewindow.ParseBound(text, time.Local)
 	if err != nil {
-		return window, goclikit.UsageError(fmt.Errorf("--since %w", err))
+		return window, goclikit.UsageError(fmt.Errorf("--since %q: %w", text, err))
 	}
-	if now := time.Now(); !window.From(now).Before(now) {
+	if now := time.Now(); !window.Start(now).Before(now) {
 		return window, goclikit.UsageError(fmt.Errorf("--since %s starts at or after now, so its window holds nothing", text))
 	}
 	return window, nil
@@ -117,7 +119,7 @@ func sinceFlag(text string) (pullrequests.Since, error) {
 
 // openSummary is the Summary tab over the board's repos, keeping the merged and closed pull
 // requests under prs's cache, or with no home and no XDG_CACHE_HOME, in memory.
-func openSummary(ctx context.Context, b *board.Board, cfg config.Config, window pullrequests.Since) *board.Summary {
+func openSummary(ctx context.Context, b *board.Board, cfg config.Config, window timewindow.Bound) *board.Summary {
 	dir, _ := config.ClosedPullRequestsDir()
 	return b.OpenSummary(ctx, dir, cfg.ClosedRefreshEvery, window)
 }

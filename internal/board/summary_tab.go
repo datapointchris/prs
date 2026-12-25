@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/datapointchris/goclikit/timewindow"
 	"github.com/datapointchris/gotermboard"
 
 	"github.com/datapointchris/prs/internal/pullrequests"
@@ -46,7 +47,7 @@ type Summary struct {
 	// never replaces a longer window's rows. mu guards the fields after it.
 	loading sync.Mutex
 	mu      sync.Mutex
-	window  pullrequests.Since
+	window  timewindow.Bound
 	until   time.Time
 	loaded  keptHistory
 
@@ -69,7 +70,7 @@ type keptHistory struct {
 // countInputs is every input of a count: the window and its --until, the loaded history,
 // when each open listing was read, and the minute, which moves the window's ends.
 type countInputs struct {
-	window pullrequests.Since
+	window timewindow.Bound
 	until  time.Time
 	load   int
 	listed string
@@ -85,7 +86,7 @@ const closedBeforeWindow = 24 * time.Hour
 // closed pull requests kept in a file under dir for the repos read, and read again every
 // interval. With no dir, or a file that cannot be opened, it keeps them in memory, so each
 // start reads the window whole. Close closes the file.
-func (b *Board) OpenSummary(ctx context.Context, dir string, every time.Duration, window pullrequests.Since) *Summary {
+func (b *Board) OpenSummary(ctx context.Context, dir string, every time.Duration, window timewindow.Bound) *Summary {
 	s := &Summary{board: b, window: window}
 	scope, ok := b.scopes[registry.GitHub]
 	if !ok {
@@ -107,7 +108,7 @@ func (b *Board) OpenSummary(ctx context.Context, dir string, every time.Duration
 	}
 	s.history = gotermboard.NewSource("github history", every, func(ctx context.Context) (struct{}, string, error) {
 		now := time.Now()
-		if err := summary.Sync(ctx, s.store, s.scope, s.Window().From(now), now); err != nil {
+		if err := summary.Sync(ctx, s.store, s.scope, s.Window().Start(now), now); err != nil {
 			return struct{}{}, "", err
 		}
 		return struct{}{}, "", s.load(ctx)
@@ -160,11 +161,11 @@ func (s *Summary) loadHeld(ctx context.Context) error {
 
 // loadsFrom is the earliest close the window's counts at now read.
 func (s *Summary) loadsFrom(now time.Time) time.Time {
-	return s.Window().From(now).Add(-closedBeforeWindow)
+	return s.Window().Start(now).Add(-closedBeforeWindow)
 }
 
 // Window is the window the tab counts.
-func (s *Summary) Window() pullrequests.Since {
+func (s *Summary) Window() timewindow.Bound {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.window
@@ -237,11 +238,11 @@ func (s *Summary) step(by int) func(*gotermboard.Model) tea.Cmd {
 			at = slices.Index(SummaryWindows, DefaultSummaryWindow)
 		}
 		name := SummaryWindows[(at+by+len(SummaryWindows))%len(SummaryWindows)]
-		s.window, _ = pullrequests.ParseSince(name, time.Local)
+		s.window, _ = timewindow.ParseBound(name, time.Local)
 		s.mu.Unlock()
 		if s.history != nil {
 			err := s.loadFurtherBack(context.Background())
-			if kept := s.kept(); err != nil || !kept.covered || kept.coverage.From.After(s.Window().From(time.Now())) {
+			if kept := s.kept(); err != nil || !kept.covered || kept.coverage.From.After(s.Window().Start(time.Now())) {
 				s.history.Force()
 			}
 		}
@@ -292,7 +293,7 @@ func (s *Summary) Numbers(now time.Time) summary.Numbers {
 	// The inputs are read ahead of the listings, so a read landing between the two counts again.
 	from := countInputs{window: window, until: s.countsUntil(), load: kept.load, listed: s.openReadAt(), minute: now.Truncate(time.Minute)}
 	if s.countedFrom != from {
-		s.counted = summary.Count(summary.Window{Name: window.String(), Since: window.From(now), Until: s.countsTo(now)},
+		s.counted = summary.Count(summary.Window{Name: window.String(), Since: window.Start(now), Until: s.countsTo(now)},
 			kept.closed, s.open(), time.Local)
 		s.countedFrom = from
 	}
@@ -312,7 +313,7 @@ func (s *Summary) openReadAt() string {
 // closed pull requests no read says, and a host whose closed pull requests are not read.
 func (s *Summary) Notes(now time.Time) []string {
 	var notes []string
-	since := s.Window().From(now)
+	since := s.Window().Start(now)
 	kept := s.kept()
 	switch {
 	case s.history == nil:
@@ -403,7 +404,7 @@ func (s *Summary) StripAt(now time.Time) []gotermboard.Line {
 		windows = append(windows, gotermboard.C("  "+name, gotermboard.BoldCyan))
 	}
 	until := s.countsTo(now)
-	windows = append(windows, gotermboard.C(fmt.Sprintf("   %s to %s", stamp(s.Window().From(now)), untilText(until, now)), ""))
+	windows = append(windows, gotermboard.C(fmt.Sprintf("   %s to %s", stamp(s.Window().Start(now)), untilText(until, now)), ""))
 	strip := []gotermboard.Line{windows}
 	if status := gotermboard.ReadStatus(s.statuses(), now); len(status) > 0 {
 		if s.reading() {
