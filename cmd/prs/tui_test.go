@@ -214,7 +214,7 @@ func withRoundOf(pr map[string]any, number int) error {
 			review["submittedAt"] = time.Now().Add(-2 * time.Hour).Format(time.RFC3339)
 		}
 	case 12:
-		g1["body"] = strings.Replace(fmt.Sprint(g1["body"]), "<!-- pr-review v6 ", "<!-- pr-review v7 ", 1)
+		g1["body"] = strings.Replace(fmt.Sprint(g1["body"]), "<!-- pr-review v6 ", "<!-- pr-review v8 ", 1)
 		reviews, comments = []map[string]any{g1}, nil
 	default:
 		return nil
@@ -868,8 +868,8 @@ func TestEachRowReadsItsNewestReviewRoundAndItsDocumentHoldsTheRound(t *testing.
 	}
 	for row, wants := range map[string][]string{
 		"widget #12": {
-			"# Review\n\n## G1 · pr-review v7 · ", "_prs reads pr-review v6, and this one's marker names v7, so it shows whole._",
-			"<!-- pr-review v7 reviewer=G1 ",
+			"# Review\n\n## G1 · pr-review v8 · ", "_prs reads pr-review v6 and v7, and this one's marker names v8, so it shows whole._",
+			"<!-- pr-review v8 reviewer=G1 ",
 		},
 		"gadget #5": {
 			"# Review\n\nRound 1 of `7d8516d` stopped " + gotermboard.Ago(2*time.Hour) + " ago, before its round comment posted. Running a review again continues it. " +

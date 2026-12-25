@@ -18,8 +18,9 @@ import (
 	"github.com/datapointchris/prs/internal/pullrequests"
 )
 
-// Version is the one grammar this package reads.
-const Version = "v6"
+// Versions is each grammar this package reads. A review and a round comment hold the same shape
+// in both: v7 changes only how the pull request's body records what was done with each finding.
+var Versions = []string{"v6", "v7"}
 
 // The two markers a round's posts open with: a review's, and the round comment's.
 const (
@@ -404,12 +405,12 @@ func markerOf(body string) (marker, bool) {
 // placed is the round a post marked m belongs to, where it is a post of kind name in the
 // version this package reads, and otherwise why no round takes it.
 func (m marker) placed(name string) (int, string) {
-	if m.version != Version {
+	if !slices.Contains(Versions, m.version) {
 		version := m.version
 		if version == "" {
 			version = "no version"
 		}
-		return 0, fmt.Sprintf("prs reads %s %s, and this one's marker names %s", m.name, Version, version)
+		return 0, fmt.Sprintf("prs reads %s %s, and this one's marker names %s", m.name, strings.Join(Versions, " and "), version)
 	}
 	if m.name != name {
 		return 0, fmt.Sprintf("a %s marker belongs on a %s", m.name, map[string]string{reviewMarker: "review", roundMarker: "comment"}[m.name])
