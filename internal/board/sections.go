@@ -68,7 +68,7 @@ func closedAt(pr pullrequests.PullRequest) time.Time {
 // inWindow says the pull request closed within the --since window, for a board that reads
 // one.
 func (b *Board) inWindow(pr pullrequests.PullRequest, now time.Time) bool {
-	return b.since != nil && !closedAt(pr).Before(b.since.From(now))
+	return b.since != nil && !closedAt(pr).Before(b.since.Start(now))
 }
 
 // closeMadeHere is a pull request a key merged or closed, as the key left it, and when the

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/datapointchris/goclikit/timewindow"
 	"github.com/datapointchris/gotermboard"
 	"github.com/datapointchris/gotermboard/floortest"
 	"github.com/datapointchris/gotermstyle"
@@ -30,7 +31,6 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/datapointchris/prs/internal/board"
-	"github.com/datapointchris/prs/internal/pullrequests"
 )
 
 // standInToken is the token the stand-in GitHub takes, so a request carrying none is refused
@@ -1586,7 +1586,7 @@ func TestTheTUIMeetsTheFloor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	window, err := pullrequests.ParseSince("2d", time.Local)
+	window, err := timewindow.ParseBound("2d", time.Local)
 	if err != nil {
 		t.Fatal(err)
 	}

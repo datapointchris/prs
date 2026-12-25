@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/datapointchris/goclikit"
+	"github.com/datapointchris/goclikit/timewindow"
 	"github.com/datapointchris/gotermboard"
 	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
@@ -123,7 +124,7 @@ func boardTab(_ context.Context, b *board.Board, _ config.Config) openedTab {
 }
 
 func summaryTab(ctx context.Context, b *board.Board, cfg config.Config) openedTab {
-	window, _ := pullrequests.ParseSince(board.DefaultSummaryWindow, time.Local)
+	window, _ := timewindow.ParseBound(board.DefaultSummaryWindow, time.Local)
 	s := openSummary(ctx, b, cfg, window)
 	return openedTab{
 		board:    s,

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/datapointchris/goclikit/timewindow"
 	"github.com/datapointchris/gotermboard"
 	"github.com/datapointchris/gotermboard/markdown"
 
@@ -42,7 +43,7 @@ type Board struct {
 	// closed within since, where ReadClosed is called and the provider's client can say when.
 	sources       []*gotermboard.Source[pullrequests.Listing]
 	closedSources []*gotermboard.Source[pullrequests.Listing]
-	since         *pullrequests.Since
+	since         *timewindow.Bound
 	// scopes is what each provider's read covers, by provider name.
 	scopes   map[string]pullrequests.Scope
 	repos    []registry.Repo
@@ -207,7 +208,7 @@ func (b *Board) listingSource(provider pullrequests.Provider, name string, every
 // ReadClosed has the board read, every interval, the pull requests merged or closed within
 // since, from each provider whose client can say when one closed, for the recently closed
 // group. prs list leaves it off, because it prints the open pull requests only.
-func (b *Board) ReadClosed(since pullrequests.Since, every time.Duration) {
+func (b *Board) ReadClosed(since timewindow.Bound, every time.Duration) {
 	b.since = &since
 	for _, provider := range pullrequests.Providers {
 		scope, ok := b.scopes[provider.Name]
@@ -216,7 +217,7 @@ func (b *Board) ReadClosed(since pullrequests.Since, every time.Duration) {
 		}
 		b.closedSources = append(b.closedSources, b.listingSource(provider, provider.Name+" closed", every, false,
 			func(ctx context.Context, last pullrequests.Listing) (pullrequests.Listing, error) {
-				return provider.ReadClosed(ctx, scope, since.From(time.Now()), last)
+				return provider.ReadClosed(ctx, scope, since.Start(time.Now()), last)
 			}))
 	}
 }
