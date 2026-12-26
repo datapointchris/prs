@@ -93,7 +93,8 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **`prs list`, `--json` and `--once` exit 1 when a read failed or left an open pull
   request out**, because a failed read and a repo with no open pull requests otherwise
   print the same rows. A note leaves one out: a refused search, a Bitbucket repo that
-  failed or is not checked out, a search past its page. A recently closed read past its
+  failed or is not checked out, a Bitbucket repo returning `bitbucketRowCap` rows, a search
+  past its page. A recently closed read past its
   page is not a gap, because it sorts the newest first so its page keeps them.
 - **A stacked pull request finds its parent by repo and branch together.** Branch names
   recur across repos.
@@ -175,8 +176,10 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
   `pullrequest.go`**, reached as `pullrequests.Run`, `RunWithin`, or
   `RunFeeding` for a client that reads stdin, such as the clipboard tool `y` runs. A read's
   client shares it, git included, so each one runs in a session of its own, under a timeout,
-  with git's prompt and editor off. A change to `runReading` does not reach these:
-  - `RunDetached`, in the same file, runs the recaps write past prs's exit.
+  with git's prompt and editor off. `RunDetached`, in the same file, runs the recaps write
+  past prs's exit. It starts its command through the same `clientCommand`, so it shares the
+  environment and the session, and differs only in having no bound and writing to a log.
+  A change to `runReading` does not reach these:
   - gotermboard's `HandOver` gives the terminal to nvim or the editor.
   - gotermboard runs tmux itself. `OpenWindow` opens a window action's window and
     `OpenWindowBehind` a merge fix's. `NameWindow` names the board's window while nvim has it.
@@ -305,7 +308,9 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **A board's key takes that key from the table even where it does nothing.** A window
   action on a bound key would take it the same way, such as `p`, the side panel's toggle,
   so `board.Refused` refuses one, reading the table's keys from `gotermboard.TableKeys()`
-  and adding esc.
+  and adding esc. The tabs' own keys, such as tab and shift+tab, are taken the same way.
+  `Tabs.Keys` exists only once `NewTabs` has built the tabs over the board, so `openTabs`
+  asks `board.RefusedByTabs` then, and `prs config show` does not name that refusal.
 - **prs binds space, so the table's fold and close reach it through the model.**
   `m.Toggle` folds a group's header. A row `--pr` opens can start open in place, and the
   table's space is what closes it, so prs's space calls `m.CloseInPlace` before it marks.

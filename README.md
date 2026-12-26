@@ -323,8 +323,10 @@ because tmux would open the window and the command would die in it. `{number}`, 
 and `{slug}` are filled in. Quote a value holding ` #`, which YAML reads as a comment.
 
 A key prs or the board already binds is refused, and `prs tui` does not start until the
-config moves it, because the board's key would take it. `?` lists every key the board
-binds, and `prs config show` names a refused one with the key that holds it. A release can
+config moves it, because the board's key would take it. That covers prs's own keys, the
+table's, esc, and the keys the tabs bind, such as tab and shift+tab. `?` lists every key the
+board binds. `prs config show` names a key refused for prs's keys, the table's or esc, with
+the key that holds it. A key the tabs bind is named by `prs tui` when it starts. A release can
 bind a letter that was free, so a window action on that letter is refused after the
 upgrade by the same rule.
 
@@ -495,8 +497,9 @@ refuses it, and which programs it is missing. It reads no provider.
 
 Each of these but the last exits 1 after printing when a read failed or left open pull
 requests out, because a failed read and a repo with no open pull requests otherwise print the same rows.
-A refused search, a Bitbucket repo that failed or is not checked out, and a search past
-its page each leave pull requests out. The rest of the rows still print. A recently closed
+A refused search, a Bitbucket repo that failed or is not checked out, a Bitbucket repo
+returning the 100000 rows prs asks bbkt for, and a search past its page each leave pull
+requests out. The rest of the rows still print. A recently closed
 read past its page is not counted, because it keeps the newest, and the line at the top
 says how many it left out.
 

@@ -386,6 +386,9 @@ func openTabs(ctx context.Context, b *board.Board, cfg config.Config, pal goterm
 	if err != nil {
 		return nil, closers, err
 	}
+	if err := board.RefusedByTabs(cfg.WindowActions, model.Keys()); err != nil {
+		return nil, closers, fmt.Errorf("%s: %w", cfg.File, err)
+	}
 	if path, err := config.TUIDisplayFile(); err == nil {
 		model.RemembersDisplayIn(path)
 	}

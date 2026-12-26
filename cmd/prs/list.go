@@ -34,8 +34,8 @@ fields and head_oid where it does not carry them.
 
 A provider that could not be read, or that left pull requests out, is named on the first
 line, or on stderr with --json, and the rest of the rows still print. A refused search, a
-Bitbucket repo that failed or is not checked out, and a search past its page each leave
-pull requests out. Either form then exits 1, because a failed read and a repo with no
+Bitbucket repo that failed or is not checked out, a Bitbucket repo returning the 100000
+rows prs asks bbkt for, and a search past its page each leave pull requests out. Either form then exits 1, because a failed read and a repo with no
 open pull requests otherwise print the same rows.`,
 		Example: `  prs list
   prs list --json | jq -r '.[].url'
