@@ -48,6 +48,19 @@ func Refused(window config.WindowAction) error {
 	return nil
 }
 
+// RefusedByTabs refuses a window action on a key the tabs bind beside the table, as tab and
+// shift+tab, which the window action would take from them as it would a table key. tabKeys
+// is gotermboard's Tabs.Keys. The tabs are built over the board, so this is asked once they
+// exist, and Refused, which New asks, cannot.
+func RefusedByTabs(windows []config.WindowAction, tabKeys []string) error {
+	for _, window := range windows {
+		if slices.Contains(tabKeys, window.Key) {
+			return fmt.Errorf("window action %q: key %q is one the tabs bind", window.Label, window.Key)
+		}
+	}
+	return nil
+}
+
 // keyTable is every key prs adds, in the order ? lists them: reading first, then the window
 // actions the config adds, then what changes a pull request, so merge is listed last.
 //

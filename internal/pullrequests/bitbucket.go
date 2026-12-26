@@ -18,6 +18,12 @@ import (
 // bitbucketAtOnce is how many bbkt calls run at the same time.
 const bitbucketAtOnce = 8
 
+// bitbucketRowCap is the --limit each bbkt pr list call asks for. bbkt pages Bitbucket and
+// publishes no maximum, so any number prs picked could only lose rows. This one sits past
+// every count a repo's open pull requests reach, and keeps the read off bbkt's own default.
+// A repo returning this many is noted, because a clamp would look the same from here.
+const bitbucketRowCap = 100000
+
 // ReadBitbucket lists each repo's open pull requests with bbkt, one call per repo, run in
 // the repo's checkout because that is how bbkt finds the repo. The calls run at the same
 // time, and their rows keep the registry's order.
@@ -78,6 +84,9 @@ func ReadBitbucket(ctx context.Context, scope Scope, last Listing) (Listing, err
 			}
 			continue
 		}
+		if len(prs) >= bitbucketRowCap {
+			listing.Notes = append(listing.Notes, fmt.Sprintf("bbkt listed %d open pull requests on %s, the most prs asks for, so more may exist", len(prs), repo.Name))
+		}
 		listing.PullRequests = append(listing.PullRequests, prs...)
 	}
 	if tried > 0 && failed == tried {
@@ -118,7 +127,7 @@ func readBitbucketReference(ctx context.Context, ref Reference) (PullRequest, *D
 
 // readBitbucketRepo is one repo's open pull requests, or what went wrong reading them.
 func readBitbucketRepo(ctx context.Context, repo registry.Repo) ([]PullRequest, string) {
-	out, said, err := run(ctx, repo.Path, "bbkt", "pr", "list", "--json")
+	out, said, err := run(ctx, repo.Path, "bbkt", "pr", "list", "--json", "--limit", strconv.Itoa(bitbucketRowCap))
 	if err != nil {
 		return nil, fmt.Sprintf("bbkt could not list %s: %s", repo.Name, said)
 	}

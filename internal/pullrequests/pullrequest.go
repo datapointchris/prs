@@ -237,10 +237,7 @@ func RunDetached(dir, log string, argv ...string) error {
 		return fmt.Errorf("could not open the log %s: %w", log, err)
 	}
 	defer func() { _ = out.Close() }()
-	cmd := exec.CommandContext(context.Background(), argv[0], argv[1:]...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd := clientCommand(context.Background(), dir, argv[0], argv[1:]...)
 	cmd.Stdout, cmd.Stderr = out, out
 	if err := cmd.Run(); err != nil {
 		if line := lastLineOf(log); line != "" {
@@ -273,16 +270,24 @@ func runFor(ctx context.Context, within time.Duration, dir string, name string, 
 	return runReading(ctx, within, dir, nil, name, args...)
 }
 
+// clientCommand is how every command this package runs starts: in dir, in a session of its
+// own, with git's prompt off and git's editor true, as run says why. runReading and
+// RunDetached each add only their bound and where the output goes.
+func clientCommand(ctx context.Context, dir string, name string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return cmd
+}
+
 // runReading is runFor with stdin read from stdin, and closed where stdin is nil. Every command
-// this package runs, bar RunDetached's, starts here.
+// this package runs starts here, bar RunDetached's, which shares its clientCommand.
 func runReading(ctx context.Context, within time.Duration, dir string, stdin io.Reader, name string, args ...string) ([]byte, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = dir
+	cmd := clientCommand(ctx, dir, name, args...)
 	cmd.Stdin = stdin
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true")
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = pipesGrace
 	var stderr strings.Builder
