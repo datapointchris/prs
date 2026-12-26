@@ -323,8 +323,10 @@ because tmux would open the window and the command would die in it. `{number}`, 
 and `{slug}` are filled in. Quote a value holding ` #`, which YAML reads as a comment.
 
 A key prs or the board already binds is refused, and `prs tui` does not start until the
-config moves it, because the board's key would take it. `?` lists every key the board
-binds, and `prs config show` names a refused one with the key that holds it. A release can
+config moves it, because the board's key would take it. That covers prs's own keys, the
+table's, esc, and the keys the tabs bind, such as tab and shift+tab. `?` lists every key the
+board binds. `prs config show` names a key refused for prs's keys, the table's or esc, with
+the key that holds it. A key the tabs bind is named by `prs tui` when it starts. A release can
 bind a letter that was free, so a window action on that letter is refused after the
 upgrade by the same rule.
 

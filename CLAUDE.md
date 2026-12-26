@@ -308,7 +308,9 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **A board's key takes that key from the table even where it does nothing.** A window
   action on a bound key would take it the same way, such as `p`, the side panel's toggle,
   so `board.Refused` refuses one, reading the table's keys from `gotermboard.TableKeys()`
-  and adding esc.
+  and adding esc. The tabs' own keys, such as tab and shift+tab, are taken the same way.
+  `Tabs.Keys` exists only once `NewTabs` has built the tabs over the board, so `openTabs`
+  asks `board.RefusedByTabs` then, and `prs config show` does not name that refusal.
 - **prs binds space, so the table's fold and close reach it through the model.**
   `m.Toggle` folds a group's header. A row `--pr` opens can start open in place, and the
   table's space is what closes it, so prs's space calls `m.CloseInPlace` before it marks.
