@@ -93,7 +93,8 @@ own `Sources`, as the Summary tab does, so a read is not made twice.
 - **`prs list`, `--json` and `--once` exit 1 when a read failed or left an open pull
   request out**, because a failed read and a repo with no open pull requests otherwise
   print the same rows. A note leaves one out: a refused search, a Bitbucket repo that
-  failed or is not checked out, a search past its page. A recently closed read past its
+  failed or is not checked out, a Bitbucket repo returning `bitbucketRowCap` rows, a search
+  past its page. A recently closed read past its
   page is not a gap, because it sorts the newest first so its page keeps them.
 - **A stacked pull request finds its parent by repo and branch together.** Branch names
   recur across repos.

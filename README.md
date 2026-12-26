@@ -495,8 +495,9 @@ refuses it, and which programs it is missing. It reads no provider.
 
 Each of these but the last exits 1 after printing when a read failed or left open pull
 requests out, because a failed read and a repo with no open pull requests otherwise print the same rows.
-A refused search, a Bitbucket repo that failed or is not checked out, and a search past
-its page each leave pull requests out. The rest of the rows still print. A recently closed
+A refused search, a Bitbucket repo that failed or is not checked out, a Bitbucket repo
+returning the 100000 rows prs asks bbkt for, and a search past its page each leave pull
+requests out. The rest of the rows still print. A recently closed
 read past its page is not counted, because it keeps the newest, and the line at the top
 says how many it left out.
 
