@@ -419,7 +419,7 @@ func loadBoard() (*board.Board, config.Config, error) {
 		return nil, cfg, err
 	}
 	for _, key := range cfg.UnknownKeys {
-		_, _ = fmt.Fprintf(os.Stderr, "prs %s ignores a key it does not read in %s, %s\n", version, cfg.File, key)
+		_, _ = fmt.Fprintf(os.Stderr, "prs %s ignores a key it does not read in %s, %s\n", buildVersion(), cfg.File, key)
 	}
 	repos := board.Repos{From: cfg.ReposFrom, Registry: cfg.Registry}
 	switch cfg.ReposFrom {

@@ -190,7 +190,7 @@ func (s configShown) print(out io.Writer) {
 	}
 	line("config", "%s", orNotThere(s.ConfigFile, gotermstyle.CodeYellow, "not there"))
 	for _, key := range s.IgnoredKeys {
-		line("ignored", "%s  %s", key, pal.Paint(gotermstyle.CodeYellow, "prs "+version+" does not read it"))
+		line("ignored", "%s  %s", key, pal.Paint(gotermstyle.CodeYellow, "prs "+buildVersion()+" does not read it"))
 	}
 	switch s.Repos.From {
 	case config.FromOwners:
