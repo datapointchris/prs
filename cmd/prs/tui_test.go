@@ -1029,7 +1029,7 @@ func TestTheDiffSectionShowsASmallDiffWholeAndNamesALargeOnesSize(t *testing.T) 
 		t.Error("a GitHub pull request's diff should come from GitHub, with nothing fetched into its checkout")
 	}
 	if !s.ran(t, "git", "cwd="+s.ledger, "fetch", "--quiet", "--force", "--no-write-fetch-head", "--no-auto-maintenance",
-		"origin", "feature/ledger-export:refs/remotes/origin/pr/4") || s.ran(t, "origin", "develop") {
+		"origin", "refs/heads/feature/ledger-export:refs/remotes/origin/pr/4") || s.ran(t, "origin", "refs/heads/develop") {
 		t.Error("a Bitbucket pull request's diff should fetch its head into its own ref and leave origin/develop alone")
 	}
 }

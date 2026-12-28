@@ -145,8 +145,14 @@ var Providers = []Provider{
 		Read: ReadBitbucket,
 		// bbkt's listing carries no time a pull request closed, so it has no ReadClosed.
 		ReadOne: readBitbucketReference,
-		// Bitbucket serves no pull request refs, so the head is the source branch on origin.
-		Head: func(pr PullRequest) string { return pr.Branch },
+		// Bitbucket serves no pull request refs, so the head is the source branch on origin. It
+		// is spelled as its whole ref, so a branch named like an option reaches git as a name.
+		Head: func(pr PullRequest) string {
+			if pr.Branch == "" {
+				return ""
+			}
+			return "refs/heads/" + pr.Branch
+		},
 		// bbkt finds the repo from the directory it runs in.
 		Browse: func(pr PullRequest) ([]string, bool) {
 			return []string{"bbkt", "pr", "open", strconv.Itoa(pr.Number)}, true

@@ -251,7 +251,9 @@ func fetch(ctx context.Context, t LocalDiff, withBase bool) (Fetched, error) {
 	}
 	baseFault := ""
 	if withBase {
-		if _, err := Run(ctx, t.Checkout, "git", "fetch", "--quiet", "origin", t.Base); err != nil {
+		// The base is spelled as its whole ref, so a branch named like an option reaches git as
+		// a name. git still moves origin/<base>, because the ref matches origin's refs/heads/*.
+		if _, err := Run(ctx, t.Checkout, "git", "fetch", "--quiet", "origin", "refs/heads/"+t.Base); err != nil {
 			baseFault = err.Error()
 		}
 	}
