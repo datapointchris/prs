@@ -1257,8 +1257,16 @@ func TestTheFixMenuUpdatesABranchReadiesADraftAndReadsOrRerunsFailingChecks(t *t
 	term.WaitFor("Its checks fail: test.")
 	term.Press("c")
 	term.WaitForPattern(underRow("Count cache hits", "claude fixing"))
-	if !s.called(t, "tmux", s.checkout, "FIX_WORKTREE='' FIX_LOG="+filepath.Join(s.tmp, "prs-failing-log-github-acme.widget-13.txt")+" claude '/make-mergeable 13 failing-checks'") {
-		t.Error("c should hand the configured fix the failing log's path")
+	logs, err := filepath.Glob(filepath.Join(s.tmp, "prs-failing-log-github-acme.widget-13-*.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handed := false
+	for _, log := range logs {
+		handed = handed || s.called(t, "tmux", s.checkout, "FIX_WORKTREE='' FIX_LOG="+log+" claude '/make-mergeable 13 failing-checks'")
+	}
+	if !handed {
+		t.Errorf("c should hand the configured fix the failing log's path, one of %v", logs)
 	}
 	term.Press("q")
 	if code := term.WaitExit(); code != 0 {

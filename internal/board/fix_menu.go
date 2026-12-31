@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -592,9 +591,12 @@ func (b *Board) readFailingLog(pr pullrequests.PullRequest, provider pullrequest
 }
 
 // writeFailingLog is what each run's failed jobs logged, run by run, written to
-// prs-failing-log-<provider>-<owner>.<name>-<n>.txt in the temporary directory, and that
-// file's path. Two repositories can share a name, so the owner and provider name the file
+// prs-failing-log-<provider>-<owner>.<name>-<n>-<random>.txt in the temporary directory, and
+// that file's path. Two repositories can share a name, so the owner and provider name the file
 // too. Neither host allows a dot in an owner, so the dot after it marks where the name starts.
+// Nothing needs to find the file by its name, because its path is handed on. So it gets a new
+// random name, created at 0600 only where nothing stood. A file or symlink that another
+// local user plants in the shared directory is then never written through.
 func writeFailingLog(ctx context.Context, pr pullrequests.PullRequest, provider pullrequests.Provider, runs []string) (string, string, error) {
 	var log strings.Builder
 	for _, run := range runs {
@@ -606,11 +608,19 @@ func writeFailingLog(ctx context.Context, pr pullrequests.PullRequest, provider 
 		log.Write(out)
 	}
 	owner, name, _ := strings.Cut(pullrequests.SlugKey(pr.Slug), "/")
-	path := filepath.Join(os.TempDir(), fmt.Sprintf("prs-failing-log-%s-%s.%s-%d.txt", pr.Provider, owner, name, pr.Number))
-	if err := os.WriteFile(path, []byte(log.String()), 0o600); err != nil {
+	file, err := os.CreateTemp("", fmt.Sprintf("prs-failing-log-%s-%s.%s-%d-*.txt", pr.Provider, owner, name, pr.Number))
+	if err != nil {
 		return "", "", fmt.Errorf("could not keep the failing log of #%d: %w", pr.Number, err)
 	}
-	return path, log.String(), nil
+	_, err = file.WriteString(log.String())
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = os.Remove(file.Name())
+		return "", "", fmt.Errorf("could not keep the failing log of #%d: %w", pr.Number, err)
+	}
+	return file.Name(), log.String(), nil
 }
 
 // logDocument is a log as the Reader draws it, each line wrapped at the width, its colors and
