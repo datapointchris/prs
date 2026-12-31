@@ -206,7 +206,7 @@ func writeWhole(path string, doc listingCacheFile) error {
 		return err
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	file, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")

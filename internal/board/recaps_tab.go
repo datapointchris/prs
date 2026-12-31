@@ -384,7 +384,7 @@ func (r *Recaps) startWrite(w RecapWindow) tea.Cmd {
 // there is no directory for it. The kind and label are the list's or what was typed, so any
 // character a path would read is replaced.
 func (r *Recaps) writeLogOf(w RecapWindow) string {
-	if r.writeLogs == "" || os.MkdirAll(r.writeLogs, 0o755) != nil {
+	if r.writeLogs == "" || os.MkdirAll(r.writeLogs, 0o700) != nil {
 		return os.DevNull
 	}
 	safe := func(s string) string {

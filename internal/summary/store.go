@@ -95,7 +95,7 @@ func FileFor(dir string, scope pullrequests.Scope) string {
 func Open(ctx context.Context, path string) (*Store, error) {
 	dsn := ":memory:"
 	if path != "" {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := ownerOnlyFile(path); err != nil {
 			return nil, fmt.Errorf("making the closed pull requests' cache: %w", err)
 		}
 		dsn = path + connectionOptions
@@ -114,6 +114,25 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, fmt.Errorf("the closed pull requests' cache %s: %w", path, err)
 	}
 	return s, nil
+}
+
+// ownerOnlyFile makes path's directory and file readable by their owner alone, before SQLite
+// opens the file. The store holds private repos' titles, URLs and authors, and SQLite would
+// create the file at its default 0644. SQLite gives the WAL and shared-memory files the
+// database file's mode, so they follow. A file made at another mode is set to 0600 too.
+func ownerOnlyFile(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	err = file.Chmod(0o600)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 // rowQuerier is the database, or a transaction on it.
